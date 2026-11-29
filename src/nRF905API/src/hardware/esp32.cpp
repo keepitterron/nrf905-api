@@ -208,11 +208,19 @@ void Board::set_hostname(const char *hostname) {
 }
 
 String Board::get_localIPv6(void) {
+#if ESP_ARDUINO_VERSION_MAJOR >= 3
+	return WiFi.linkLocalIPv6().toString();
+#else
 	return WiFi.localIPv6().toString();
+#endif
 }
 
 bool Board::enable_IPv6(void) {
+#if ESP_ARDUINO_VERSION_MAJOR >= 3
+	return WiFi.enableIPv6();
+#else
 	return WiFi.enableIpV6();
+#endif
 }
 
 void Board::setPinMode(const uint8_t pin, const uint8_t mode) {
@@ -364,7 +372,7 @@ void Board::deepSleep(uint64_t time_us) {
 }
 
 void Board::attachInterrupt(uint8_t pin, void (*handler)(void), int mode) {
-	attachInterrupt(pin, handler, mode);
+	::attachInterrupt(pin, handler, mode);
 	if (pin == PIN_CD)
 		this->_cd_isr_handler_attached = true;
 	if (pin == PIN_DR)
@@ -373,11 +381,11 @@ void Board::attachInterrupt(uint8_t pin, void (*handler)(void), int mode) {
 
 void Board::detachInterrupt(uint8_t pin) {
 	if ((pin == PIN_CD) && (this->_cd_isr_handler_attached == true)) {
-		detachInterrupt(pin);
+		::detachInterrupt(pin);
 		this->_cd_isr_handler_attached = false;
 	}
 	if ((pin == PIN_DR) && (this->_dr_isr_handler_attached == true)) {
-		detachInterrupt(pin);
+		::detachInterrupt(pin);
 		this->_dr_isr_handler_attached = false;
 	}
 }

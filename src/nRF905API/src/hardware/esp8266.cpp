@@ -283,7 +283,7 @@ void Board::deepSleep(uint64_t time_us) {
 }
 
 void Board::attachInterrupt(uint8_t pin, void (*handler)(void), int mode) {
-	attachInterrupt(pin, handler, mode);
+	::attachInterrupt(pin, handler, mode);
 	if (pin == PIN_CD)
 		this->_cd_isr_handler_attached = true;
 	if (pin == PIN_DR)
@@ -292,11 +292,11 @@ void Board::attachInterrupt(uint8_t pin, void (*handler)(void), int mode) {
 
 void Board::detachInterrupt(uint8_t pin) {
 	if ((pin == PIN_CD) && (this->_cd_isr_handler_attached == true)) {
-		detachInterrupt(pin);
+		::detachInterrupt(pin);
 		this->_cd_isr_handler_attached = false;
 	}
 	if ((pin == PIN_DR) && (this->_dr_isr_handler_attached == true)) {
-		detachInterrupt(pin);
+		::detachInterrupt(pin);
 		this->_dr_isr_handler_attached = false;
 	}
 }

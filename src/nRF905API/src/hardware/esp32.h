@@ -4,6 +4,7 @@
 #ifdef ARDUINO_ARCH_ESP32
 
 #include <SPI.h>	// SPIClass
+#include <WiFi.h>	// WiFi, WL_CONNECTED, WIFI_*
 
 #if NRF905API_HTTPS == 1
 #include <WebServerSecure.h>
