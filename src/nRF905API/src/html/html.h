@@ -15,7 +15,6 @@
 
 /* HTML endpoints */
 const char HTML_ROOT_URL[] PROGMEM		= "/";
-const char HTML_CONFIG_URL[] PROGMEM		= "/config";
 const char HTML_FAN_URL[] PROGMEM		= "/fan/";
 const char HTML_LOGS_URL[] PROGMEM		= "/logs/";
 
@@ -68,7 +67,6 @@ const char HTML_FOOTER[] PROGMEM		= \
 /* Function declarations */
 void htmlAddHandlers(void);
 void htmlRoot(void);
-void htmlConfig(void);
 void htmlFan(void);
 void htmlLogs(void);
 void htmlHeader(void);

@@ -5,18 +5,10 @@
 
 #include <SPI.h>	// SPIClass
 
-#if NRF905API_HTTPS == 1
-#include <WebServerSecure.h>
-extern WebServerSecure server;
-#else
 #include <WebServer.h>
 extern WebServer server;
-#endif
 #if NRF905API_MDNS == 1
 #include <ESPmDNS.h>
-#endif
-#if NRF905API_SSDP == 1
-#include <SSDP.h>
 #endif
 #include "../../nvram.h"	// NVRAMBuffer
 

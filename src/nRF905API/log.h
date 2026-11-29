@@ -1,6 +1,6 @@
 /*
   Device log: everything printed through Log goes to the serial port and into a ring buffer that the web UI can read.
-  On ESP32 the buffer lives in RTC memory, which survives crashes, watchdog resets and restarts (not power loss), so the
+  The buffer lives in RTC memory, which survives crashes, watchdog resets and restarts (not power loss), so the
   lines written just before a crash can still be read after the reboot.
 */
 

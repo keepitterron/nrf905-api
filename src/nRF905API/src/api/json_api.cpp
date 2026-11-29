@@ -76,14 +76,6 @@ void json_sendReply(const int httpCode, const char *result, const char *errormsg
 	json_sendFooter();
 }
 
-void json_sendDeprecated() {
-	if (!server.authenticate(config.http_username, config.http_password)) {
-		return server.requestAuthentication(DIGEST_AUTH, HTTP_HTML_AUTH_REALM, String(FPSTR(HTTP_HTML_AUTH_FAILED)));
-	}
-
-	json_sendReply(HTTP_CODE_NOT_FOUND, "not_found", MSG_API_DEPRECATED);
-}
-
 /* Handler for 404: Not found */
 void json_sendNotFound() {
 	if ((strlen(config.http_username) != 0) && (strlen(config.http_password) != 0)) {

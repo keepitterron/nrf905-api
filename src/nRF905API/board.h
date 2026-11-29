@@ -3,22 +3,10 @@
 
 #include "config.h"
 
-/* Arduino ESP8266 boards */
-#if defined(ARDUINO) && defined(ARDUINO_ARCH_ESP8266)
-#include "src/hardware/esp8266.h"
-
-/* Arduino ESP32 boards */
-#elif defined(ARDUINO) && defined(ARDUINO_ARCH_ESP32)
+#if defined(ARDUINO) && defined(ARDUINO_ARCH_ESP32)
 #include "src/hardware/esp32.h"
-
-/* Raspberry Pi BCM2835 */
-#elif defined(RPI) && defined(CONFIG_ARCH_BCM2835)
-#include "src/hardware/bcm2835.h"
-
-/* Unsupported boards */
 #else
-#error This hardware/board is not supported.
+#error This firmware only supports ESP32 boards. Select "ESP32 Dev Module" as the board.
 #endif
 
 #endif
-

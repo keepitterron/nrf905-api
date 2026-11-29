@@ -22,12 +22,6 @@ void apiv1_AddHandlers(void) {
 	server.on(FPSTR(API_V1_SEND_URL),			HTTP_GET, apiv1_send);
 	server.on(FPSTR(API_V1_STATUS_URL),			HTTP_GET, apiv1_status);
 	server.on(FPSTR(API_V1_SYSTEMCONFIG_URL),		HTTP_GET, apiv1_systemConfig);
-#if NRF905API_FAN == 1
-	server.on(FPSTR(API_V1_ZEHNDER_CONFIG_URL),		HTTP_GET, json_sendDeprecated);
-	server.on(FPSTR(API_V1_ZEHNDER_LINK_URL),		HTTP_GET, json_sendDeprecated);
-	server.on(FPSTR(API_V1_ZEHNDER_SETPOWER_URL),		HTTP_GET, json_sendDeprecated);
-	server.on(FPSTR(API_V1_ZEHNDER_SETTIMER_URL),		HTTP_GET, json_sendDeprecated);
-#endif
 }
 
 /* Handler for the API v1 config call */
@@ -356,9 +350,6 @@ void apiv1_status() {
 	server.sendContent(",\"system_status\":{");
 	server.sendContent("\"board\":\"" + board->get_arch() + "\",");
 	server.sendContent("\"firmware_version\":\"" + String(FPSTR(firmware_version)) + "\",");
-#if NRF905API_NTP == 1
-	server.sendContent("\"system_time\":\"" + timeClient.getFormattedTime() + "\",");
-#endif
 	server.sendContent("\"restart_reason\":" + String(board->restartReason()) + ",");
 	server.sendContent("\"cpu_id\":\"" + String(board->get_cpu_id(), HEX) + "\",");
 	server.sendContent("\"cpu_frequency\":" + String(board->getCPUFreqMhz()) + ",");

@@ -6,7 +6,6 @@ const char MSG_API_METHOD_NOT_ALLOWED[] 		= "method_not_allowed";
 const char MSG_API_NOT_FOUND[] 			= "not_found";
 const char MSG_API_FAILED[] 				= "failed";
 const char MSG_API_ERROR[] 				= "error";
-const char MSG_API_DEPRECATED[] 			= "deprecated";
 const char MSG_API_RESULT[] 				= "result";
 const char MSG_API_ERRORMSG[] 				= "errormsg";
 const char MSG_API_OK[] 				= "ok";

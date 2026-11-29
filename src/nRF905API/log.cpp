@@ -1,12 +1,7 @@
 #include "log.h"
 
-#if defined(ARDUINO_ARCH_ESP32)
 #include <esp_system.h>					// esp_reset_reason()
 #include <esp_attr.h>					// RTC_NOINIT_ATTR
-#define LOG_PERSISTENT	RTC_NOINIT_ATTR			// Kept through crashes and restarts
-#else
-#define LOG_PERSISTENT					// ESP8266: plain RAM, cleared on every restart
-#endif
 
 #define LOG_MAGIC	0x4C4F4731				// "LOG1": marks the persistent buffer as valid
 
@@ -17,7 +12,7 @@ typedef struct {
 	char		data[LOG_BUFFER_SIZE];
 } LogBuffer;
 
-LOG_PERSISTENT static LogBuffer	current;
+RTC_NOINIT_ATTR static LogBuffer	current;		// RTC memory: kept through crashes and restarts
 static char			previous[LOG_BUFFER_SIZE];
 static size_t			previous_length = 0;
 
@@ -27,10 +22,8 @@ void Logger::begin(void) {
 	size_t	start, first;
 
 	/* Keep the log from before this restart, if the buffer survived it */
-#if defined(ARDUINO_ARCH_ESP32)
 	if (esp_reset_reason() == ESP_RST_POWERON)
 		current.magic = 0;				// RTC memory holds random data after power on
-#endif
 	if ((current.magic == LOG_MAGIC) && (current.head < LOG_BUFFER_SIZE) && (current.length <= LOG_BUFFER_SIZE)) {
 		start = (current.head + LOG_BUFFER_SIZE - current.length) % LOG_BUFFER_SIZE;
 		first = min((size_t) current.length, (size_t) (LOG_BUFFER_SIZE - start));
@@ -94,7 +87,6 @@ void Logger::sendPrevious(void (*send)(const char *text, size_t length)) {
 }
 
 const char * Logger::resetCause(void) {
-#if defined(ARDUINO_ARCH_ESP32)
 	switch (esp_reset_reason()) {
 		case ESP_RST_POWERON :	return "power on";
 		case ESP_RST_EXT :	return "external reset pin";
@@ -108,10 +100,4 @@ const char * Logger::resetCause(void) {
 		case ESP_RST_SDIO :	return "SDIO reset";
 		default :		return "unknown";
 	}
-#else
-	static String	reason;
-
-	reason = ESP.getResetReason();
-	return reason.c_str();
-#endif
 }

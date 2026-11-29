@@ -191,7 +191,8 @@ preset; whether `setvoltage.json?voltage=0` stops the ComfoFan S is untested.
 ## Credits
 
 Original firmware, protocol work and hardware designs by [eelcohn](https://github.com/eelcohn/nRF905-API), MIT
-licensed (see `LICENSE`). Board and wiring notes for other boards are in `HARDWARE.md`.
+licensed (see `LICENSE`). Wiring for other boards, PCB designs and the original Home Assistant integration are in
+that repository.
 
 ## Disclaimer
 
