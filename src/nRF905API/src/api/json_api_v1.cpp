@@ -212,8 +212,8 @@ void apiv1_send() {
 	uint32_t	txaddr,
 			retransmit,
 			timeout;
-	size_t		payload_size,
-			rxnum_before;
+	int		payload_size;
+	size_t		rxnum_before;
 
 	if (!server.authenticate(config.http_username, config.http_password)) {
 		return server.requestAuthentication(DIGEST_AUTH, HTTP_HTML_AUTH_REALM, String(FPSTR(HTTP_HTML_AUTH_FAILED)));

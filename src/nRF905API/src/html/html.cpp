@@ -45,13 +45,13 @@ void htmlConfig() {
 		/* TODO input validation */
 		config.signature = NVRAM_SIGNATURE;
 		config.version = NVRAM_VERSION;
-		strncpy(config.wifi_hostname, server.arg("hostname").c_str(), sizeof(MAX_WIFI_HOSTNAME));
+		strlcpy(config.wifi_hostname, server.arg("hostname").c_str(), sizeof(config.wifi_hostname));
 		strncpy(config.wifi_ssid, server.arg("ssid").c_str(), sizeof(config.wifi_ssid));
 		strncpy(config.wifi_password, server.arg("wifi_password").c_str(), sizeof(config.wifi_password));
 		if (server.hasArg("ntpserver"))
-			strncpy(config.ntp_server, server.arg("ntpserver").c_str(), sizeof(MAX_NTPSERVER));
+			strlcpy(config.ntp_server, server.arg("ntpserver").c_str(), sizeof(config.ntp_server));
 		else
-			strncpy(config.ntp_server, DEFAULT_NTP_SERVER, sizeof(MAX_NTPSERVER));
+			strlcpy(config.ntp_server, DEFAULT_NTP_SERVER, sizeof(config.ntp_server));
 		if (server.hasArg("ntpoffset"))
 			config.ntp_offset = server.arg("ntpoffset").toInt();
 		else
@@ -61,15 +61,15 @@ void htmlConfig() {
 		else
 			config.ntp_interval = DEFAULT_NTP_INTERVAL;
 		if (server.hasArg("ota_password"))
-			strncpy(config.ota_password, server.arg("ota_password").c_str(), sizeof(MAX_OTA_PASSWORD));
+			strlcpy(config.ota_password, server.arg("ota_password").c_str(), sizeof(config.ota_password));
 		else
-			strncpy(config.ota_password, DEFAULT_OTA_PASSWORD, sizeof(MAX_OTA_PASSWORD));
+			strlcpy(config.ota_password, DEFAULT_OTA_PASSWORD, sizeof(config.ota_password));
 		if (server.hasArg("ota_port"))
 			config.ota_port = server.arg("ota_port").toInt();
 		else
 			config.ota_port = DEFAULT_OTA_PORT;
-		strncpy(config.http_username, server.arg("http_username").c_str(), sizeof(MAX_HTTP_USERNAME));
-		strncpy(config.http_password, server.arg("http_password").c_str(), sizeof(MAX_HTTP_PASSWORD));
+		strlcpy(config.http_username, server.arg("http_username").c_str(), sizeof(config.http_username));
+		strlcpy(config.http_password, server.arg("http_password").c_str(), sizeof(config.http_password));
 
 		switch (server.arg("profile").toInt()) {
 			case FAN_PROFILE_ZEHNDER :	// Zehnder

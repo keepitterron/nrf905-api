@@ -121,8 +121,8 @@ void setup() {
 		if (checkNVRAMIsValidData() == false) {
 			loadNVRAMDefaults();
 		}
-		strncpy(config.http_username, "", sizeof(MAX_HTTP_USERNAME));
-		strncpy(config.http_password, "", sizeof(MAX_HTTP_PASSWORD));
+		strlcpy(config.http_username, "", sizeof(config.http_username));
+		strlcpy(config.http_password, "", sizeof(config.http_password));
 
 		server.begin();
 		htmlAddHandlers();
