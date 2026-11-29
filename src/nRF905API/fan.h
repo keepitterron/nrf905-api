@@ -97,10 +97,6 @@ class Fan {
 		size_t		setVoltage(const uint8_t voltage);
 		size_t		queryDevice(const uint8_t id, uint8_t *speed, uint8_t *voltage, uint8_t *timer);
 		uint8_t	createDeviceID(void);
-		size_t		networkScan(const uint32_t start, const uint32_t end);
-		size_t		deviceScan(const uint32_t address);
-		size_t		portScan(const uint32_t network, const uint8_t device_type, const uint8_t device_id, const uint8_t from_device_type, const uint8_t from_device_id);
-		void		test_retransmit(const bool block);
 
 	private:
 		/* Functions */

@@ -8,7 +8,6 @@
 #include "board.h"
 #include "fan.h"						// Fan class
 #include "nvram.h"						// NVRAMBuffer
-#include "ssdp.h"
 #include "utils.h"
 #include "src/api/json_api.h"
 #include "src/hardware/nrf905.h"
@@ -20,18 +19,10 @@
 
 #include <DNSServer.h>
 #include <EEPROM.h>
-#if NRF905API_NTP == 1
-#include <NTPClient.h>
-#include <WiFiUdp.h>
-#endif
 #if NRF905API_OTA == 1
 #include <ArduinoOTA.h>
 #endif
 
-#if NRF905API_NTP == 1
-WiFiUDP ntpUDP;
-NTPClient timeClient(ntpUDP);
-#endif
 DNSServer dnsServer;
 
 Board *	board = new Board();
@@ -46,6 +37,7 @@ uint8_t	txbuffer[NRF905_MAX_FRAMESIZE] = {0},
 unsigned long	startTime;
 unsigned long	wifiDisconnectedSince = 0;
 unsigned long	lastHeapLog = 0;
+bool		clockSynced = false;
 
 
 
@@ -160,6 +152,7 @@ void setup() {
 
 	board->setOnBoardLED(false);	// Turn off on-board LED to signal WiFi client-mode
 	WiFi.setAutoReconnect(true);
+	configTzTime(TIME_ZONE, TIME_SERVER_1, TIME_SERVER_2);	// Sync the clock in the background, for log timestamps
 	Log.println("WiFi: IP address: " + WiFi.localIP().toString());
 #if NRF905API_IPV6 == 1
 	Log.printf("WiFi: IP6 address: ");
@@ -172,41 +165,30 @@ void setup() {
 #if NRF905API_MDNS == 1
 	Log.printf("mDNS: ");
 	if (MDNS.begin(config.wifi_hostname)) {
-#if NRF905API_HTTPS == 1
-		MDNS.addService("https", "tcp", DEFAULT_HTTPS_PORT);
-#else
 		MDNS.addService("http", "tcp", DEFAULT_HTTP_PORT);
-#endif
 		Log.printf("started\n");
 	} else {
 		Log.printf("failed\n");
 	}
 #endif
 
-#if NRF905API_NTP == 1
-	Log.printf("NTP client: ");
-	timeClient.begin();
-	timeClient.setPoolServerName(config.ntp_server);
-	timeClient.setTimeOffset(config.ntp_offset);
-	timeClient.setUpdateInterval(config.ntp_interval);
-	timeClient.forceUpdate();
-	Log.printf("started\n");
-#endif
 
 #if NRF905API_OTA == 1
-	Log.printf("ota: ");
-	ArduinoOTA.setPort(config.ota_port);
+	/* Firmware updates over WiFi: the Arduino IDE lists the device under Tools > Port, password = web login password */
+	Log.printf("OTA: ");
 	ArduinoOTA.setHostname(config.wifi_hostname);
-	ArduinoOTA.setPasswordHash(config.ota_password);
+	ArduinoOTA.setPassword(config.http_password);
+	ArduinoOTA.setMdnsEnabled(false);			// mDNS is already running, announce OTA through it
+	ArduinoOTA.onStart([]() { Log.printf("OTA: update started\n"); nrf905->setModeIdle(); });
+	ArduinoOTA.onEnd([]() { Log.printf("OTA: update done, restarting\n"); });
+	ArduinoOTA.onError([](ota_error_t error) { Log.printf("OTA: update failed (error %u)\n", error); nrf905->setModeReceive(); });
 	ArduinoOTA.begin();
+#if NRF905API_MDNS == 1
+	MDNS.enableArduino(3232, strlen(config.http_password) != 0);
+#endif
 	Log.printf("started\n");
 #endif
 
-#if NRF905API_HTTPS == 1
-	// Set the certificates from PMEM (if using DRAM remove the _P from the call)
-	server.getServer().setRSACert(new BearSSL::X509List(serverCert), new BearSSL::PrivateKey(serverKey));
-//	server.getServer().setServerKeyAndCert_P(rsakey, sizeof(rsakey), x509, sizeof(x509));
-#endif
 
 	// Start the HTTP server
 	Log.printf("http: ");
@@ -217,33 +199,10 @@ void setup() {
 	stylesheetAddHandlers();
 	apiv1_AddHandlers();
 	apiv2_AddHandlers();
-	apitest_AddHandlers();
 	iconsAddHandlers();
 	server.begin();
 	Log.printf("started\n");
 
-#if NRF905API_SSDP == 1
-	Log.printf("SSDP: ");
-
-	server.on(SSDP_DESCRIPTION_URL,			HTTP_GET, []() {SSDP.schema(server.client());	});
-
-	SSDP.setSchemaURL(SSDP_SCHEMA_URL);
-#if NRF905API_HTTPS == 1
-	SSDP.setHTTPPort(DEFAULT_HTTPS_PORT);
-#else
-	SSDP.setHTTPPort(DEFAULT_HTTP_PORT);
-#endif
-	SSDP.setName(firmware_title);
-	SSDP.setModelName(firmware_title);
-	SSDP.setModelNumber(firmware_version);
-	SSDP.setModelURL(HTML_CONFIG_URL);
-	SSDP.setManufacturer(SSDP_MANUFACTURER);
-	SSDP.setManufacturerURL(SSDP_MANUFACTURER_URL);
-	SSDP.setSerialNumber(String(board->get_cpu_id(), HEX));
-	SSDP.setURL(HTML_CONFIG_URL);
-	SSDP.begin();
-	Log.printf("started\n");
-#endif
 
 	rxnum = 0;
 	rx_buffer_overflow = false;
@@ -278,21 +237,19 @@ void loop() {
 		board->reset();
 	}
 
+	/* Log when the clock has been set: from here on log lines carry the date and time */
+	if ((clockSynced == false) && (time(nullptr) > LOG_VALID_TIME)) {
+		clockSynced = true;
+		Log.printf("Clock: synced\n");
+	}
+
 	/* Log memory use now and then, to spot leaks */
 	if ((millis() - lastHeapLog) > LOG_HEAP_INTERVAL) {
 		lastHeapLog = millis();
 		Log.printf("Memory: free=%u largest block=%u\n", board->getFreeHeap(), board->getHeapMaxFreeBlockSize());
 	}
 
-	/* Handle mDNS */
-#if NRF905API_MDNS == 1 && defined(ARDUINO_ARCH_ESP8266)
-	MDNS.update();  // Handle mDNS updates (the ESP32 handles mDNS in the background)
-#endif
-
 	/* Handle NTP */
-#if NRF905API_NTP == 1
-	timeClient.update();
-#endif
 
 	/* Handle OTA updates */
 #if NRF905API_OTA == 1
@@ -312,11 +269,6 @@ void loop() {
 void serviceRx(void) {
 	if ((nrf905->getMode() != Receive) || (board->readPin(PIN_DR) != HIGH))
 		return;
-
-#if PIN_CD == -1
-	board->setOnBoardLED(true);			// Turn on on-board LED to signal received data
-	nrf905->startCDLED = millis();			// Set timer
-#endif
 
 	if (rxnum < rxbuffersize) {
 		nrf905->readRxPayload(rxbuffer[rxnum++]);

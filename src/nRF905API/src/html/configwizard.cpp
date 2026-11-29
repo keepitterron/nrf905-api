@@ -15,7 +15,6 @@ void htmlConfigWizardAddHandlers(void) {
 	server.on(FPSTR(HTML_CONFIG_LANGUAGE_URL)		, htmlConfigWizardLanguage);
 	server.on(FPSTR(HTML_CONFIG_AUTH_URL)			, htmlConfigWizardAuthentication);
 	server.on(FPSTR(HTML_CONFIG_WIFI_URL)			, htmlConfigWizardWifi);
-	server.on(FPSTR(HTML_CONFIG_ADVANCED_URL)		, htmlConfigWizardAdvanced);
 	server.on(FPSTR(HTML_CONFIG_FAN_URL)			, htmlConfigWizardFan);
 	server.on(FPSTR(HTML_CONFIG_FAN_DISCOVER_URL)		, htmlConfigWizardFanDiscover);
 	server.on(FPSTR(HTML_CONFIG_FAN_MANUAL_URL)		, htmlConfigWizardFanManual);
@@ -397,77 +396,6 @@ void htmlConfigWizardFanManual(void) {
 				"			<div class=\"form-row\"><div class=\"form-label\"><label for=\"mainid\"><script>w('fid')</script></label></div><div class=\"form-input\"><input type=\"text\" id=\"mainid\" maxlength=\"2\" name=\"mainid\" value=\"" + String(str_main_unit_id) + "\"></div><div class=\"form-icon\"></div></div>\n");
 	server.sendContent(	F(	"		</fieldset>\n" \
 				"		<div class=\"form-row\"><input type=\"submit\" id=\"next\" name=\"next\" value=\"\"></div>\n" \
-				"		</div>\n" \
-				"	</form>\n"));
-	htmlFooter();
-}
-
-/*
-   Configuration wizard step 7 - Advanced settings
-*/
-void htmlConfigWizardAdvanced(void) {
-	if ((strlen(config.http_username) != 0) && (strlen(config.http_password) != 0)) {
-		if (!server.authenticate(config.http_username, config.http_password)) {
-			return server.requestAuthentication(DIGEST_AUTH, HTTP_HTML_AUTH_REALM, HTTP_HTML_AUTH_FAILED);
-		}
-	}
-
-	if (server.hasArg("next")) {
-		server.sendHeader(FPSTR(HTTP_HEADER_LOCATION), FPSTR(HTML_CONFIG_REBOOT_URL));
-		server.sendHeader(FPSTR(HTTP_HEADER_CACHE_CONTROL), FPSTR(HTTP_HEADER_NO_CACHE));
-		server.send(HTTP_CODE_SEE_OTHER);
-		return;
-	}
-
-	if (server.method() == HTTP_POST) {
-		/* TODO input validation */
-		if (server.hasArg("ntpserver"))
-			strlcpy(config.ntp_server, server.arg("ntpserver").c_str(), sizeof(config.ntp_server));
-		else
-			strlcpy(config.ntp_server, DEFAULT_NTP_SERVER, sizeof(config.ntp_server));
-		if (server.hasArg("ntpoffset"))
-			config.ntp_offset = server.arg("ntpoffset").toInt();
-		else
-			config.ntp_offset = DEFAULT_NTP_OFFSET;
-		if (server.hasArg("ntpinterval"))
-			config.ntp_interval = server.arg("ntpinterval").toInt();
-		else
-			config.ntp_interval = DEFAULT_NTP_INTERVAL;
-		if (server.hasArg("ota_password"))
-			strlcpy(config.ota_password, server.arg("ota_password").c_str(), sizeof(config.ota_password));
-		else
-			strlcpy(config.ota_password, DEFAULT_OTA_PASSWORD, sizeof(config.ota_password));
-		if (server.hasArg("ota_port"))
-			config.ota_port = server.arg("ota_port").toInt();
-		else
-			config.ota_port = DEFAULT_OTA_PORT;
-	}
-
-	if (server.hasArg("next")) {
-		server.sendHeader(FPSTR(HTTP_HEADER_LOCATION), FPSTR(HTML_CONFIG_REBOOT_URL));
-		server.sendHeader(FPSTR(HTTP_HEADER_CACHE_CONTROL), FPSTR(HTTP_HEADER_NO_CACHE));
-		server.send(HTTP_CODE_SEE_OTHER);
-		return;
-	}
-
-	htmlHeader();
-	server.sendContent(	F("	<form name=\"cfgadvn\" action=\"/cfgadvn\" method=\"post\">\n" \
-				"		<div class=\"form-list\">\n" \
-				"		<div class=\"form-row\"><img alt=\"\" class=\"icon-white icon-big\" src=\"" ICON_SETTINGS_URL "\"></div>\n"));
-#if NRF905API_NTP == 1
-	server.sendContent(	"		<fieldset><legend><script>w('ntp')</script></legend>\n" \
-				"			<div class=\"form-row\"><div class=\"form-label\"><label for=\"ntpserver\"><script>w('nts')</script></label></div><div class=\"form-input\"><input type=\"text\" id=\"ntpserver\" maxlength=\"" + String(sizeof(config.ntp_server) - 1) + "\" name=\"ntpserver\" value=\"" + String(config.ntp_server) + "\"></div><div class=\"form-icon\"></div></div>\n" \
-				"			<div class=\"form-row\"><div class=\"form-label\"><label for=\"ntpoffset\"><script>w('nto')</script></label></div><div class=\"form-input\"><input type=\"number\" id=\"ntpoffset\" maxlength=\"" + String(sizeof(config.ntp_offset)) + "\" name=\"ntpoffset\" value=\"" + String(config.ntp_offset) + "\"></div><div class=\"form-icon\"></div></div>\n" \
-				"			<div class=\"form-row\"><div class=\"form-label\"><label for=\"ntpinterval\"><script>w('nts')</script></label></div><div class=\"form-input\"><input type=\"number\" id=\"ntpinterval\" maxlength=\"" + String(sizeof(config.ntp_interval)) + "\" name=\"ntpinterval\" value=\"" + String(config.ntp_interval) + "\"></div><div class=\"form-icon\"></div></div>\n" \
-				"		</fieldset>\n");
-#endif
-#if NRF905API_OTA == 1
-	server.sendContent(	"		<fieldset><legend><script>w('ous')</script></legend>\n" \
-				"			<div class=\"form-row\"><div class=\"form-label\"><label for=\"ota_password\"><script>w('phs')</script></label></div><div class=\"form-input\"><input type=\"password\" id=\"ota_password\" maxlength=\"" + String(sizeof(config.ota_password) - 1) + "\" name=\"ota_password\" value=\"" + String(config.ota_password) + "></div><div class=\"form-icon\"><img alt=\"\" title=\"\" class=\"icon-white icon-password\" src=\"" ICON_VISIBILITY_OFF_URL "\" id=\"icon_ota_password\" onclick=\"changeInputType('ota_password', 'icon_ota_password');\"></div></div>\n" \
-				"			<div class=\"form-row\"><div class=\"form-label\"><label for=\"ota_port\"><script>w('prt')</script></label></div><div class=\"form-input\"><input type=\"number\" id=\"ota_port\"  name=\"ota_port\" min=\"1\" max=\"65535\" value=\"" + String(config.ota_port) + "\"></div><div class=\"form-icon\"></div></div>\n" \
-				"		</fieldset>\n");
-#endif
-	server.sendContent(	F("		<div class=\"form-row\"><input type=\"submit\" id=\"next\" name=\"next\" value=\"\"></div>\n" \
 				"		</div>\n" \
 				"	</form>\n"));
 	htmlFooter();

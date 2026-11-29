@@ -1,6 +1,6 @@
 /*
   Device log: everything printed through Log goes to the serial port and into a ring buffer that the web UI can read.
-  On ESP32 the buffer lives in RTC memory, which survives crashes, watchdog resets and restarts (not power loss), so the
+  The buffer lives in RTC memory, which survives crashes, watchdog resets and restarts (not power loss), so the
   lines written just before a crash can still be read after the reboot.
 */
 
@@ -11,6 +11,7 @@
 
 #define LOG_BUFFER_SIZE		4096				// Bytes of log kept in memory
 #define LOG_HEAP_INTERVAL	600000				// Log memory usage every 10 minutes
+#define LOG_VALID_TIME		1700000000			// Clock is set once it's past November 2023
 
 class Logger : public Print {
 	public:

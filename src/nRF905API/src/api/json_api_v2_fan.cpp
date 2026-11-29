@@ -20,6 +20,7 @@ void apiv2_AddHandlers(void) {
 	server.on(FPSTR(API_V2_FAN_SETVOLTAGE_URL),		HTTP_GET, apiv2_setVoltage);
 	server.on(FPSTR(API_V2_FAN_SETSPEED_URL),		HTTP_GET, apiv2_setSpeed);
 	server.on(FPSTR(API_V2_FAN_STATUS_URL),		HTTP_GET, apiv2_status);
+	server.on(FPSTR(API_TEST_FAN_QUERYDEVICE_URL),		HTTP_GET, apiv2_status);
 #endif
 }
 

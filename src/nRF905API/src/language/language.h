@@ -7,12 +7,10 @@
 
 const char SELECTED_LANGUAGE[] PROGMEM		= LANGUAGE;
 const char LANGUAGE_CODES[][16] PROGMEM	= {
-	"en",
-	"nl"
+	"en"
 };
 const char LANGUAGES[][16] PROGMEM		= {
-	"English",
-	"Nederlands"
+	"English"
 };
 
 #endif

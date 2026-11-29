@@ -10,11 +10,7 @@
 #include "../../utils.h"	// serialPrintHex()
 
 // Create an instance of the server
-#if NRF905API_HTTPS == 1
-WebServerSecure server(DEFAULT_HTTPS_PORT);
-#else
 WebServer server(DEFAULT_HTTP_PORT);
-#endif
 
 
 

@@ -47,6 +47,18 @@ These are the defaults in `src/nRF905API/src/hardware/esp32.h`, so nothing needs
 
 Settings live in the ESP32's flash, so re-flashing keeps the WiFi and fan link.
 
+### Updating over WiFi
+
+Once the device is on the home WiFi, new firmware can be uploaded without a cable:
+
+1. In the Arduino IDE, open *Tools → Port*. Under *Network ports* the device shows up by its hostname
+   (`nrf905-api` at its current IP).
+2. Select it and upload as usual.
+3. When the IDE asks for a password, use the web login password.
+
+The *Logs* page shows `OTA: update started` and `OTA: update done, restarting`. If the network port doesn't appear,
+make sure the Mac is on the same WiFi, or flash over USB.
+
 ## First-time setup
 
 Only needed on a blank board, or after clearing the settings.
@@ -88,7 +100,9 @@ Login: the username and password set in the wizard (defaults `admin` / `nrf905`)
 
 - **Device:** uptime, free memory, largest free memory block, and why it last restarted (power on, software
   restart, crash, task or interrupt watchdog, brownout).
-- **Current log:** the last ~4 KB of log lines, each stamped with seconds since boot. It refreshes every 5 seconds.
+- **Current log:** the last ~4 KB of log lines. It refreshes every 5 seconds. Lines carry the local date and time
+  (Europe/Amsterdam) once the clock has synced from the internet, a few seconds after joining WiFi. Lines from before
+  that carry seconds since boot.
 - **Before last restart:** the log lines from just before the last restart. They survive crashes, watchdog resets and
   restarts, but not a power cut.
 - **Download** saves both logs and the device info as a text file.
@@ -191,22 +205,5 @@ preset; whether `setvoltage.json?voltage=0` stops the ComfoFan S is untested.
 ## Credits
 
 Original firmware, protocol work and hardware designs by [eelcohn](https://github.com/eelcohn/nRF905-API), MIT
-licensed (see `LICENSE`). Board and wiring notes for other boards are in `HARDWARE.md`.
-
-## Disclaimer
-
-This project is an independent, unofficial project. It is not affiliated with, endorsed by or supported by
-Zehnder Group, BUVA, ESPHome, Nabu Casa or any other manufacturer or organisation mentioned. All product names,
-trademarks and other intellectual property of third parties mentioned in this project remain the property of
-their respective owners and are used for identification and interoperability only.
-
-The information and software in this project are provided "as is", for personal and educational use, without
-warranty of any kind, express or implied, including fitness for a particular purpose. The protocol description
-was obtained by observing radio traffic and may be incomplete or wrong. Using this project to control
-ventilation equipment is at your own risk: it may, for example, affect the equipment's warranty, or its
-ventilation of your home.
-
-You must not use this project, or any information in it, in a harmful or illegal way, including in ways that
-violate radio regulations or the rights of others. The author(s) of this project and the owners of any
-third-party intellectual property cannot be held liable for any damage or loss resulting from the use or
-misuse of this project or its information.
+licensed (see `LICENSE`). Wiring for other boards, PCB designs and the original Home Assistant integration are in
+that repository.

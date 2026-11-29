@@ -6,9 +6,6 @@
 #ifndef __NRF905API_H__
 #define __NRF905API_H__
 
-#if NRF905API_HTTPS == 1
-#include "certificate.h"
-#endif
 
 #define FIRMWARE_TITLE			"nRF905 API"
 #define FIRMWARE_VERSION		"1.1.0"
