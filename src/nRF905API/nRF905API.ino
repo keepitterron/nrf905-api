@@ -275,8 +275,8 @@ void loop() {
 	}
 
 	/* Handle mDNS */
-#if NRF905API_MDNS == 1
-	MDNS.update();  // Handle mDNS updates
+#if NRF905API_MDNS == 1 && defined(ARDUINO_ARCH_ESP8266)
+	MDNS.update();  // Handle mDNS updates (the ESP32 handles mDNS in the background)
 #endif
 
 	/* Handle NTP */

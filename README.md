@@ -1,147 +1,180 @@
-# nRF905 Arduino API
-nRF905 Arduino API. Compatible with ESP8266 and ESP32 boards, tested on *Wemos D1 mini Pro*, *NodeMCU 1.0 (ESP-12E module)* and *DOIT ESP32 Dev Module*.
+# nRF905 API: my ventilation controller
 
-## Building the hardware
-See [Buiding the hardware](https://github.com/eelcohn/nRF905-API/blob/master/HARDWARE.md)
+Controls my Zehnder ComfoFan S over its 868 MHz RF link from my home network. An ESP32 with an nRF905 radio pretends
+to be one more RF remote, and exposes a small JSON API that Home Assistant calls, plus a web page to test it by hand.
 
-## Compiling / Installing
-1. Install the [Arduino IDE](https://www.arduino.cc/en/Main/Software)
-2. Open the [nRF905API.ino](https://github.com/eelcohn/nRF905-API/blob/master/src/nRF905API/nRF905API.ino) file in Arduino IDE
-3. In the *File* menu select *Preferences* and add the following to *Additional Board Manager URLs*:
+Based on [eelcohn/nRF905-API](https://github.com/eelcohn/nRF905-API), with the crash fix, a reworked web UI and a
+proper status endpoint.
+
+## My setup
+
+| Part   | What I use |
+|--------|------------|
+| Board  | ESP32-WROOM-32 DevKit (30-pin) on a 30P expansion board |
+| Radio  | nRF905 module, **868 MHz** (433 MHz modules can't talk to the fan), SMA antenna |
+| Fan    | Zehnder ComfoFan S, single flow, with its two original RF remotes still working |
+| Link   | Fan main unit ID `7B` (type 1), this device ID `CA` (type 3) |
+
+### Wiring
+
+| nRF905 | ESP32  |
+|:------:|:------:|
+| CE     | GPIO 27 |
+| PWR    | GPIO 26 |
+| TXEN   | GPIO 25 |
+| CD     | GPIO 33 |
+| AM     | GPIO 32 |
+| DR     | GPIO 35 |
+| SCK    | GPIO 14 |
+| MISO   | GPIO 12 |
+| MOSI   | GPIO 13 |
+| CSN    | GPIO 15 |
+| VCC    | 3V3    |
+| GND    | GND    |
+
+These are the defaults in `src/nRF905API/src/hardware/esp32.h`, so nothing needs changing in the code.
+
+## Build and flash
+
+1. Arduino IDE 2.x. On the Apple Silicon Mac, install Rosetta first or the build fails with `ctags: bad CPU type`:
+   `softwareupdate --install-rosetta --agree-to-license`
+2. *Settings → Additional boards manager URLs:*
+   `https://espressif.github.io/arduino-esp32/package_esp32_index.json`
+3. *Boards Manager:* install **esp32 by Espressif, version 2.0.17**.
+4. *Tools → Board:* **ESP32 Dev Module**.
+5. Open `src/nRF905API/nRF905API.ino`, connect the board with a **data** USB cable (charge-only cables don't show a port)
+   and upload.
+
+Settings live in the ESP32's flash, so re-flashing keeps the WiFi and fan link.
+
+## First-time setup
+
+Only needed on a blank board, or after clearing the settings.
+
+1. The ESP32 starts a WiFi network **`nRF905`**, password **`nrf905api`**.
+2. Join it and open `http://192.168.4.1/`. The setup wizard walks through language, login, WiFi and linking to the fan.
+3. For the fan link choose automatic linking and follow the prompts (power-cycle the fan when asked).
+4. It reboots and joins the home WiFi.
+
+If the home WiFi isn't reachable at boot (for example the router is still starting after a power cut), the setup
+network stays up for 10 minutes, then the device restarts and tries the home WiFi again. It also restarts by itself if
+WiFi stays down for 5 minutes while running.
+
+## Finding it on the network
+
+The Deco app can't reserve an IP address, so the device announces itself over mDNS:
+
+**`http://nrf905-api.local/`**
+
+That's the default hostname; if I changed it in the wizard, it's `<hostname>.local`. If a device can't resolve
+`.local` names, look up its current IP in the Deco app's client list.
+
+Login: the username and password set in the wizard (defaults `admin` / `nrf905`).
+
+## Control page
+
+`http://nrf905-api.local/` opens the control page (`/fan/`):
+
+- **Status:** speed, output percentage, voltage and timer, read from the fan.
+- **Speed:** low, medium, high, max, with an optional timer in minutes.
+- **Voltage:** a slider from 0 to 10 V.
+- **API log:** every request with its response time and raw JSON, handy to check what Home Assistant would get.
+
+*Setup* in the top bar reopens the wizard.
+
+## Home Assistant
+
+Home Assistant calls the JSON endpoints directly. In `secrets.yaml`:
+
+```yaml
+ventilation_status: 'http://nrf905-api.local/api/v2/fan/status.json'
+ventilation_low: 'http://nrf905-api.local/api/v2/fan/setspeed.json?speed=low'
+ventilation_medium: 'http://nrf905-api.local/api/v2/fan/setspeed.json?speed=medium'
+ventilation_high: 'http://nrf905-api.local/api/v2/fan/setspeed.json?speed=high'
+ventilation_max: 'http://nrf905-api.local/api/v2/fan/setspeed.json?speed=max'
+ventilation_max_30_mins: 'http://nrf905-api.local/api/v2/fan/setspeed.json?speed=max&timer=30'
+ventilation_user: admin
+ventilation_pass: nrf905
 ```
-https://arduino.esp8266.com/stable/package_esp8266com_index.json,https://dl.espressif.com/dl/package_esp32_index.json
+
+In `configuration.yaml`:
+
+```yaml
+rest_command:
+  ventilation_low:
+    url: !secret ventilation_low
+    username: !secret ventilation_user
+    password: !secret ventilation_pass
+  # ...one entry per speed
+
+rest:
+  - resource: !secret ventilation_status
+    username: !secret ventilation_user
+    password: !secret ventilation_pass
+    scan_interval: 300
+    sensor:
+      - name: Ventilation speed
+        value_template: "{{ value_json.devices['7B'].speed }}"
+      - name: Ventilation output
+        value_template: "{{ value_json.devices['7B'].percentage }}"
+        unit_of_measurement: '%'
+      - name: Ventilation voltage
+        value_template: "{{ value_json.devices['7B'].voltage }}"
+        unit_of_measurement: 'V'
 ```
-4. In the *Tools* menu select *Board* and find the board you are using (DO-IT ESP32 / Wemos / NodeMCU etc).
-5. In the *Sketch* menu select *Upload*
-6. When the code has been uploaded the device will reboot and start a WiFi access point named `nRF905`. Connect to that access point with the password `nrf905api`.
-7. Open a webbrowser and go to `http://192.168.4.1/`
-8. Follow the configuration wizard:<br>
-![cfglang](https://github.com/eelcohn/nRF905-API/blob/master/images/cfglang.png)<br>
-![cfgauth](https://github.com/eelcohn/nRF905-API/blob/master/images/cfgauth.png)<br>
-![cfgwifi](https://github.com/eelcohn/nRF905-API/blob/master/images/cfgwifi.png)<br>
-![cfgfan](https://github.com/eelcohn/nRF905-API/blob/master/images/cfgfan.png)<br>
-![cfgfand1](https://github.com/eelcohn/nRF905-API/blob/master/images/cfgfand1.png)<br>
-![cfgfand2](https://github.com/eelcohn/nRF905-API/blob/master/images/cfgfand2.png)<br>
-![cfgboot](https://github.com/eelcohn/nRF905-API/blob/master/images/cfgboot.png)<br>
-9. Your device will now connect to your WiFi network.
 
-## Support
+Every status read is a radio round trip to the fan, so a 5-minute `scan_interval` is plenty. If Home Assistant can't
+resolve `nrf905-api.local`, use the IP from the Deco app instead.
 
-Due to lack of time it might take a long time for me to give support.
+## API
 
-## Usage
+All endpoints use HTTP GET, need the login, and return JSON with a `result` of `ok`, `no_reply` (sent, but the fan
+didn't answer) or `error`. Fan endpoints also return the raw radio frames they received in `rxdata`.
 
-### /api/v1/config.json
-Configure the nRF905.
+### Fan
 
-Example:<br>
-`http://192.168.x.y/api/v1/config.json?frequency=868400000&crc=16&txpower=10&rxpower=normal&rxaddr=a55a5aa5&txaddr=a55a5aa5&rxaddrwidth=4&txaddrwidth=4&rxpayloadwidth=16&txpayloadwidth=16`
+| Endpoint | Parameters | Does |
+|----------|------------|------|
+| `/api/v2/fan/status.json` | `device_id` (optional, hex; default the linked fan) | Reads the fan's current settings |
+| `/api/v2/fan/setspeed.json` | `speed`: `low`, `medium`, `high`, `max`; `timer`: minutes (optional) | Sets a speed preset |
+| `/api/v2/fan/setvoltage.json` | `voltage`: `0.0` to `10.0` | Sets the fan voltage directly |
+| `/api/v2/fan/link.json` | | Links to a fan (the wizard does this) |
+| `/api/v2/fan/config.json` | `model`, `network`, `main_unit_id`, `device_id` | Sets the link details by hand |
 
-|  Parameter     | Required | Description |
-|:--------------:|:--------:|:------------|
-|  `frequency`   |    No    | Set the RF frequency |
-|     `crc`      |    No    | `off`: disable CRC<br>`8`: enable 8-bit CRC<br>`16`: enable 16-bt CRC |
-|   `txpower`    |    No    | Set the RF transmit power<br>`-10`: -10dBm<br>`-2`: -2dBm<br>`6`: 6dBm<br>`10`: 10dBm |
-|   `rxpower`    |    No    | Set the RF receive power<br>`normal`: normal receive mode<br>`low`: low power receive mode |
-| `txaddrwidth`  |    No    | Set the number of Tx address bytes<br>`1`: 1 byte<br>`4`: 4 bytes |
-| `rxaddrwidth`  |    No    | Set the number of Rx address bytes<br>`1`: 1 byte<br>`4`: 4 bytes |
-|`txpayloadwidth`|    No    | Set the number of Tx payload bytes<br>`1...32`: Payload is 1...32 bytes |
-|`rxpayloadwidth`|    No    | Set the number of Rx payload bytes<br>`1...32`: Payload is 1...32 bytes |
-|    `txaddr`    |    No    | Set the Tx address<br>`0x12345678`: Set Tx address to 0x12345678 |
-|    `rxaddr`    |    No    | Set the Rx address<br>`0x12345678`: Set Rx address to 0x12345678 |
-|    `nvram`     |    No    | Store the nRF905 configuration in NVRAM<br>`true`: Store nRF905 config in NVRAM<br>`false`: Do not store nRF905 config in NVRAM |
+`status.json` example:
 
-### /api/v1/status.json
-This will show a status page with details about the hardware. This API call takes no parameters.
+```json
+{"result":"ok","devices":{"7B":{"type":"fan","id":"7B","voltage":5.0,"percentage":50,"speed":"medium","timer":false}},"rxdata":["..."]}
+```
 
-Example:<br>
-`http://192.168.x.y/api/v1/status.json`
+`/api/test/fan/querydevice.json` still answers with the same data, so older Home Assistant config keeps working.
 
-### /api/v1/receive.json
-This will return a list of received data frames by the nRF905. This API call takes no parameters.
+Speeds map to fixed outputs: low 30% (3 V), medium 50% (5 V), high 90% (9 V), max 100% (10 V). There is no "off"
+preset; whether `setvoltage.json?voltage=0` stops the ComfoFan S is untested.
 
-Example:<br>
-`http://192.168.x.y/api/v1/receive.json`
+### Device
 
-### /api/v1/send.json
-This will transmit data. After the data has been transmitted, the API will wait for data to be received (a reply to the transmitted data). By default it will wait for 2 seconds, but you can change this by adding the `timeout` parameter.
+| Endpoint | Does |
+|----------|------|
+| `/api/v1/status.json` | Board, WiFi and radio status, including the stored fan link |
+| `/api/v1/systemconfig.json?reset=true` | Restarts the ESP32 |
+| `/api/v1/systemconfig.json?nvram=clear` | Clears all settings (back to first-time setup) |
+| `/api/v1/receive.json` | Radio frames received since the last call |
+| `/api/v1/send.json?txaddr=…&payload=…` | Sends a raw radio frame |
+| `/api/v1/config.json` | Low-level nRF905 radio settings |
 
-Example:<br>
-`http://192.168.x.y/api/v1/send.json?txaddr=aabbccdd&payload=0400035efa0c04a55a5aa50000000000&timeout=10`
+## Troubleshooting
 
-| Parameter | Required | Description |
-|:---------:|:--------:|:------------|
-| `txaddr`  |   Yes    | Address to send the data to |
-| `payload` |   Yes    | The data to be sent |
-| `timeout` |    No    | Timeout for reading data after the transmission is completed (in seconds)<br>Default: 2 seconds |
+- **`nrf905.status` is `failed` in `/api/v1/status.json`** (status register `00`, all addresses zero): the radio isn't
+  answering over SPI. Check the CSN wire is on GPIO 15 and the others match the wiring table.
+- **Commands return `no_reply`:** the fan didn't confirm. Check the antenna and distance, then try again.
+- **Crashes or restarts:** open the Serial Monitor at 115200 baud. The reset reason is printed at boot and in
+  `/api/v1/status.json`.
 
-### /api/v1/systemconfig.json
-Configure the system board.
+## Credits
 
-Example:<br>
-`http://192.168.x.y/api/v1/systemconfig.json?reset=true`
-
-|  Parameter     | Required | Description |
-|:--------------:|:--------:|:------------|
-|    `reset `    |    No    | Reset the system<br>`true`: Reset system |
-|    `nvram `    |    No    | Clear the NVRAM<br>`clear`: Clear the NVRAM |
-
-## Fan API calls
-
-### /api/v2/fan/link.json
-
-Link the nRF905-API to a fan device. This API call takes no parameters.
-
-Example:<br>
-`http://192.168.x.y/api/v2/fan/link.json`
-
-### /api/v2/fan/config.json
-
-Configure the fan parameters.
-
-Example:<br>
-`http://192.168.x.y/api/v2/fan/config.json?model=zehnder&network=1a2b3c4d&main_unit_id=91&device_id=5d`
-
-|  Parameter     | Required | Description |
-|:--------------:|:--------:|:------------|
-|    `model`     |   Yes    | Fan model:<br>`zehnder`: Zehnder fans (868.400MHz)<br>`buva`: BUVA fans (868.200MHz) |
-|   `network`    |   Yes    | Network ID of your fan network |
-| `main_unit_id` |   Yes    | ID of your fan main unit |
-|  `device_id`   |   Yes    | ID of your nRF905-API |
-
-### /api/v2/fan/setspeed.json
-
-Set the fan speed of your fan device.
-
-Example:<br>
-`http://192.168.x.y/api/v2/fan/setspeed.json?speed=high`
-
-|  Parameter     | Required | Description |
-|:--------------:|:--------:|:------------|
-|    `speed`     |   Yes    | Fan speed:<br>`low`: Low speed<br>`medium`: Medium speed<br>`high`: High speed<br>`max`: Maximum speed |
-|    `timer`     |   No     | Set the fan timer (number of minutes) |
-
-### /api/v2/fan/setvoltage.json
-
-Set the fan voltage of your fan device.
-
-Example:<br>
-`http://192.168.x.y/api/v2/fan/setvoltage.json?voltage=2.4`
-
-|  Parameter     | Required | Description |
-|:--------------:|:--------:|:------------|
-|   `voltage`    |   Yes    | Voltage:<br>`0.0`...`10.0`: Voltage; range between 0.0 volt and 10.0 volt |
-
-### /api/test/fan/querydevice.json
-
-Query a device for it's current settings (this API endpoint is not yet finished and is in test-mode).
-
-Example:<br>
-`http://192.168.x.y/api/test/fan/querydevice.json?device_id=32`
-
-|  Parameter     | Required | Description |
-|:--------------:|:--------:|:------------|
-|  `device_id`   |   No     | Device ID:<br>ID of a fan device. By default it will select the fan it's linked to |
+Original firmware, protocol work and hardware designs by [eelcohn](https://github.com/eelcohn/nRF905-API), MIT
+licensed (see `LICENSE`). Board and wiring notes for other boards are in `HARDWARE.md`.
 
 ## Disclaimer
 

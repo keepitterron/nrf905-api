@@ -11,7 +11,7 @@
 #endif
 
 #define FIRMWARE_TITLE			"nRF905 API"
-#define FIRMWARE_VERSION		"1.0.0"
+#define FIRMWARE_VERSION		"1.1.0"
 
 #define MAX_RXBUFFER_SIZE		100				// A maximum of 100 received frames can be cached TODO: use dynamic memory allocation to allow usage of max available free RAM for storing rxdata
 #define MAX_WIFI_CONNECT_RETRIES	60				// Try to connect to WiFi for a maximum of 30 seconds

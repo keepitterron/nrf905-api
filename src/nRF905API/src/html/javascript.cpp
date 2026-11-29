@@ -8,6 +8,7 @@ void javascriptAddHandlers(void) {
 }
 
 void html_scriptLanguage_EN(void) {
+	server.sendHeader(FPSTR(HTTP_HEADER_CACHE_CONTROL), FPSTR(HTTP_HEADER_CACHE_STATIC));
 	server.setContentLength(CONTENT_LENGTH_UNKNOWN);	// Start chunked HTTP transfer
 	server.send(HTTP_CODE_OK, HTTP_JS_RESPONSE, "");
 	server.sendContent(FPSTR(JAVASCRIPT_LANGUAGE_EN));

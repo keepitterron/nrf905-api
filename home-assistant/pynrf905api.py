@@ -17,7 +17,7 @@ URL_SEND = "/api/v1/send.json"
 URL_RECEIVE = "/api/v1/receive.json"
 URL_FAN_CONFIG = "/api/v2/fan/config.json"
 URL_FAN_SETSPEED = "/api/v2/fan/setspeed.json"
-URL_FAN_QUERYDEVICE = "/api/test/fan/querydevice.json"
+URL_FAN_QUERYDEVICE = "/api/v2/fan/status.json"
 
 DEFAULT_SSL = False
 

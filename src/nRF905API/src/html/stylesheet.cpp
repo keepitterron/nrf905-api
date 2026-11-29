@@ -1,4 +1,4 @@
-#include "html.h"					// HTTP_CODE_OK, HTTP_HTML_RESPONSE, HTTP_CSS_RESPONSE
+#include "html.h"					// HTTP_CODE_OK, HTTP_HEADER_CACHE_*
 #include "stylesheet.h"				// HTML_STYLESHEET_URL
 #include "../../board.h"				// server.*
 
@@ -8,9 +8,6 @@ void stylesheetAddHandlers(void) {
 }
 
 void html_styleSheet(void) {
-	server.setContentLength(CONTENT_LENGTH_UNKNOWN);	// Start chunked HTTP transfer
-	server.send(HTTP_CODE_OK, HTTP_CSS_RESPONSE, "");
-	server.sendContent(FPSTR(STYLESHEET));
-	server.sendContent_P("");
+	server.sendHeader(FPSTR(HTTP_HEADER_CACHE_CONTROL), FPSTR(HTTP_HEADER_CACHE_STATIC));
+	server.send_P(HTTP_CODE_OK, HTTP_CSS_RESPONSE, STYLESHEET);
 }
-
