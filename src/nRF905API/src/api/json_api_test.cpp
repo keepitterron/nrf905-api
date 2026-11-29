@@ -1,5 +1,6 @@
 #include "json_api.h"						// json_sendReply(), HTTP_JSON_RESPONSE
 #include "json_api_test.h"					// API_V2_FAN_*_URL
+#include "json_api_v2_fan.h"					// apiv2_status()
 #include "../../config.h"					// NRF905API_FAN
 #include "../../fan.h"						// Fan class, FAN_FREQUENCY_ZEHNDER, FAN_FREQUENCY_BUVA
 #include "../../utils.h"					// isHex()
@@ -13,92 +14,12 @@ extern size_t				rxnum;			// Defined in nRF905API.ino
 
 void apitest_AddHandlers(void) {
 #if NRF905API_FAN == 1
-	server.on(FPSTR(API_V2_FAN_QUERYDEVICE_URL),		HTTP_GET, apiv2_queryDevice);
+	server.on(FPSTR(API_TEST_FAN_QUERYDEVICE_URL),		HTTP_GET, apiv2_status);		// Old URL of /api/v2/fan/status.json
 	server.on(FPSTR(API_V2_FAN_NETSCAN),			HTTP_GET, apiv2_networkScan);
 	server.on(FPSTR(API_V2_FAN_DEVSCAN_URL),		HTTP_GET, apiv2_deviceScan);
 	server.on(FPSTR(API_V2_FAN_PORTSCAN_URL),		HTTP_GET, apiv2_portScan);
 	server.on(FPSTR(API_V2_FAN_RETRANSMIT_URL),		HTTP_GET, apiv2_retransmit);
 #endif
-}
-
-/*
-   Handler for the API v2 query device settings call
-*/
-void apiv2_queryDevice(void) {
-	char		tempstr[6];
-	uint8_t	device_id,
-			speed,
-			flags,
-			voltage;
-	size_t		result;
-
-	if (!server.authenticate(config.http_username, config.http_password)) {
-		return server.requestAuthentication(DIGEST_AUTH, HTTP_HTML_AUTH_REALM, String(FPSTR(HTTP_HTML_AUTH_FAILED)));
-	}
-
-	/* Check if the device_id parameter is present */
-	if (server.hasArg(MSG_API_DEVICE_ID)) {
-		/* Check if the device_id parameter is valid */
-		if (!isHex(server.arg(MSG_API_DEVICE_ID).c_str())) {
-			json_sendReply(HTTP_CODE_OK, MSG_API_ERROR, "Parameter 'device_id' is not valid hex");
-			return;
-		}
-		device_id = strtoul(server.arg(MSG_API_DEVICE_ID).c_str(), 0, 16);
-	} else {
-		device_id = config.fan_main_unit_id;
-	}
-
-	/* Send the command to the fan unit */
-	result = fan->queryDevice(device_id, &speed, &voltage, &flags);
-	switch (result) {
-		case FAN_RESULT_SUCCESS : {
-			Serial.printf("querydevice: ok\n");
-			json_sendHeader(HTTP_CODE_OK, MSG_API_OK, "");
-			server.sendContent(",\"devices\":{");
-			uint8ToString(device_id, tempstr);
-			server.sendContent("\"" + String(tempstr) + "\":{");
-			server.sendContent("\"type\": \"fan\",");
-			server.sendContent("\"id\": \"" + String(tempstr) + "\",");
-			sprintf(tempstr, "%.1f", ((float)voltage / 10));
-			server.sendContent("\"voltage\": " + String(tempstr) + ",");
-			server.sendContent("\"percentage\": " + String(voltage) + ",");
-			switch (speed) {
-				case FAN_SPEED_AUTO :
-					server.sendContent("\"speed\": \"auto\",");
-					break;
-
-				case FAN_SPEED_LOW :
-					server.sendContent("\"speed\": \"low\",");
-					break;
-
-				case FAN_SPEED_MEDIUM :
-					server.sendContent("\"speed\": \"medium\",");
-					break;
-
-				case FAN_SPEED_HIGH :
-					server.sendContent("\"speed\": \"high\",");
-					break;
-
-				case FAN_SPEED_MAX :
-					server.sendContent("\"speed\": \"max\",");
-					break;
-
-				default :
-					uint8ToString(speed, tempstr);
-					server.sendContent("\"speed\": \"" + String(tempstr) + "\",");
-					break;
-			}
-			server.sendContent("\"timer\": " + String(((flags & 0x01) == 0x01) ? "true" : "false") + "}}");
-			break;
-		}
-
-		default :
-			Serial.printf("querydevice: returned %i\n", result);
-			json_sendHeader(HTTP_CODE_OK, MSG_API_NO_REPLY, "Command sent but no acknowledge was received");
-			break;
-	}
-	json_sendRxData();
-	json_sendFooter();
 }
 
 /*

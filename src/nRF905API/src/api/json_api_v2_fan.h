@@ -9,12 +9,14 @@ const char API_V2_FAN_CONFIG_URL[] PROGMEM		= "/api/v2/fan/config.json";
 const char API_V2_FAN_LINK_URL[] PROGMEM		= "/api/v2/fan/link.json";
 const char API_V2_FAN_SETSPEED_URL[] PROGMEM		= "/api/v2/fan/setspeed.json";
 const char API_V2_FAN_SETVOLTAGE_URL[] PROGMEM		= "/api/v2/fan/setvoltage.json";
+const char API_V2_FAN_STATUS_URL[] PROGMEM		= "/api/v2/fan/status.json";
 
 void apiv2_AddHandlers(void);
 void apiv2_config(void);
 void apiv2_discover(void);
 void apiv2_setVoltage(void);
 void apiv2_setSpeed(void);
+void apiv2_status(void);
 #endif
 
 #endif

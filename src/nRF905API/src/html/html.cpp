@@ -1,4 +1,5 @@
 #include "html.h"
+#include "control.h"					// HTML_CONTROL_PAGE
 #include "configwizard.h"					// HTML_CONFIG_LANGUAGE_URL
 #include "icons.h"
 #include "../../config.h"
@@ -19,10 +20,13 @@ void htmlAddHandlers(void) {
 }
 
 /*
-   Handler for root: redirect to configuration wizard
+   Handler for root: the fan control page when connected to WiFi, the configuration wizard in access point mode
 */
 void htmlRoot(void) {
-	server.sendHeader(FPSTR(HTTP_HEADER_LOCATION), FPSTR(HTML_CONFIG_LANGUAGE_URL));
+	if (WiFi.getMode() == WIFI_STA)
+		server.sendHeader(FPSTR(HTTP_HEADER_LOCATION), FPSTR(HTML_FAN_URL));
+	else
+		server.sendHeader(FPSTR(HTTP_HEADER_LOCATION), FPSTR(HTML_CONFIG_LANGUAGE_URL));
 	server.sendHeader(FPSTR(HTTP_HEADER_CACHE_CONTROL), FPSTR(HTTP_HEADER_NO_CACHE));
 	server.send(HTTP_CODE_SEE_OTHER);
 }
@@ -163,41 +167,16 @@ void htmlConfig() {
 	htmlFooter();
 }
 
+/* Handler for the fan control page */
 void htmlFan(void) {
-	uint8_t	speed,
-			timer;
-
 	if ((strlen(config.http_username) != 0) && (strlen(config.http_password) != 0)) {
 		if (!server.authenticate(config.http_username, config.http_password)) {
 			return server.requestAuthentication(DIGEST_AUTH, HTTP_HTML_AUTH_REALM, HTTP_HTML_AUTH_FAILED);
 		}
 	}
 
-	htmlHeader();
-	server.sendContent(	F("	<form action=\"/fan/config.html\" method=\"post\">\n" \
-				"		<div class=\"form-list\">\n" \
-				"		<div class=\"form-row\"><img alt=\"\" class=\"icon-white icon-big\" src=\"" ICON_FAN_URL "\"></div>\n"));
-	if (server.hasArg("submit")) {
-		speed = server.arg("speed").toInt();
-		timer = server.arg("timer").toInt();
-		if (fan->setSpeed(speed, timer) == true) {
-			server.sendContent(F("	<div class=\"message\"><script>w('fss')</script></div>\n"));
-		} else {
-			server.sendContent(F("	<div class=\"message\"><script>w('fnr')</script</div>\n"));
-		}
-	}
-	server.sendContent(	F("		<fieldset><legend>" MSG_EN_FAN_SETTING "</legend>\n" \
-				"			<div class=\"form-row\"><div class=\"form-label\"><label for=\"low\">" MSG_EN_LOW "</label></div><div class=\"form-input\"><input type=\"radio\" id=\"low\" name=\"speed\" value=\"1\"></div><div class=\"form-icon\"></div></div>\n" \
-				"			<div class=\"form-row\"><div class=\"form-label\"><label for=\"medium\">" MSG_EN_MEDIUM "</label></div><div class=\"form-input\"><input type=\"radio\" id=\"medium\" name=\"speed\" value=\"2\"></div><div class=\"form-icon\"></div></div>\n" \
-				"			<div class=\"form-row\"><div class=\"form-label\"><label for=\"high\">" MSG_EN_HIGH "</label></div><div class=\"form-input\"><input type=\"radio\" id=\"high\" name=\"speed\" value=\"3\"></div><div class=\"form-icon\"></div></div>\n" \
-				"			<div class=\"form-row\"><div class=\"form-label\"><label for=\"max\">" MSG_EN_MAX "</label></div><div class=\"form-input\"><input type=\"radio\" id=\"max\" name=\"speed\" value=\"4\"></div><div class=\"form-icon\"></div></div>\n" \
-				"			<div class=\"form-row\"><div class=\"form-label\"><label for=\"timer\">" MSG_EN_DURATION "</label></div><div class=\"form-input\"><input type=\"number\" id=\"timer\" name=\"timer\" min=\"0\" max=\"255\"></div><div class=\"form-icon\"></div></div>\n" \
-				"			<div class=\"form-row\"><input type=\"submit\" name=\"speed\" value=\"" MSG_EN_LOW "\"><input type=\"submit\" name=\"speed\" value=\"" MSG_EN_MEDIUM "\"><input type=\"submit\" name=\"speed\" value=\"" MSG_EN_HIGH "\"><input type=\"submit\" name=\"speed\" value=\"" MSG_EN_MAX "\"></div>\n" \
-				"		</fieldset>\n" \
-				"		<div class=\"form-row\"><input type=\"submit\" id=\"submit\" name=\"submit\" value=\">\"></div>\n" \
-				"		</div>\n" \
-				"	</form>\n"));
-	htmlFooter();
+	server.sendHeader(FPSTR(HTTP_HEADER_CACHE_CONTROL), FPSTR(HTTP_HEADER_NO_CACHE));
+	server.send_P(HTTP_CODE_OK, HTTP_HTML_RESPONSE, HTML_CONTROL_PAGE);
 }
 
 void htmlHeader(void) {

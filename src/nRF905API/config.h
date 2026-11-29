@@ -11,7 +11,7 @@
 /* Include or exclude additional functionality when compiling */
 #define NRF905API_HTTPS		0					// Enable HTTPS server
 #define NRF905API_IPV6			1					// Enable IPv6
-#define NRF905API_MDNS			0					// Enable mDNS
+#define NRF905API_MDNS			1					// Enable mDNS: reachable as <hostname>.local
 #define NRF905API_NTP			0					// Enable NTP client
 #define NRF905API_SSDP			0					// Enable SSDP (Simple Service Discovery Protocol)
 #define NRF905API_OTA			0					// Enable OTA (Over-The-Air) firmware upgrades for the ESP module

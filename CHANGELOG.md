@@ -1,3 +1,15 @@
+v1.1.0
+* Fixed crashes after a few hours of running: received frames are read from the main loop instead of an interrupt routine
+* The device restarts and retries WiFi instead of sleeping forever when the WiFi network isn't reachable at boot
+* The device restarts when WiFi stays disconnected for 5 minutes
+* Fixed settings saved by the setup pages being cut to 4 characters
+* Fixed fan replies being matched to the wrong command
+* Added endpoint /api/v2/fan/status.json (was /api/test/fan/querydevice.json, which still works)
+* Added fan control page at /fan/, which is also the start page once WiFi is configured
+* New look for the setup pages
+* mDNS is enabled: the device is reachable as <hostname>.local
+* Static files are cached by the browser
+
 v1.0.0
 * The device will create a WiFi access point when no WiFi is configured, or when it can't connect to the configured WiFi network
 * Configuration can now be now stored in NVRAM/EEPROM

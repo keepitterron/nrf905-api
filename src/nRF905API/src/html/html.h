@@ -26,6 +26,7 @@ const char HTTP_SVGXML_RESPONSE[] PROGMEM	= "image/svg+xml";
 const char HTTP_HEADER_LOCATION[] PROGMEM	= "Location";
 const char HTTP_HEADER_CACHE_CONTROL[] PROGMEM	= "Cache-Control";
 const char HTTP_HEADER_NO_CACHE[] PROGMEM	= "no-cache";
+const char HTTP_HEADER_CACHE_STATIC[] PROGMEM	= "public, max-age=604800";	// Static files: cache for a week (URLs carry the firmware version)
 
 /* HTTP authentication */	// TODO move to json_api.h
 const char HTTP_HTML_AUTH_REALM[]		= FIRMWARE_TITLE " authentication";	// TODO do this in PROGMEM
@@ -45,15 +46,20 @@ const char HTML_HEADER2[] PROGMEM		= \
 	"<title>" FIRMWARE_TITLE " v" FIRMWARE_VERSION "</title>\n" \
 	"<meta charset=\"UTF-8\">\n" \
 	"<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\n" \
-	"<link rel=\"stylesheet\" href=\"/s/style.css\"/>\n" \
-	"<script src=\"/s/lang_en.js\"></script>\n" \
+	"<link rel=\"icon\" href=\"/favicon.ico\">\n" \
+	"<link rel=\"stylesheet\" href=\"/s/style.css?v=" FIRMWARE_VERSION "\">\n" \
+	"<script src=\"/s/lang_en.js?v=" FIRMWARE_VERSION "\"></script>\n" \
 	"</head>\n" \
 	"<body onload=\"setlang();\">\n" \
+	"<header class=\"bar\"><a class=\"brand\" href=\"/\">nRF905<b>//</b>API</a><nav><a href=\"/fan/\">Control</a><a href=\"/cfglang\" aria-current=\"page\">Setup</a></nav></header>\n" \
+	"<main>\n" \
 	"	<div class=\"title\">";
 
 const char HTML_HEADER3[] PROGMEM		= \
 	"</div>\n";
 const char HTML_FOOTER[] PROGMEM		= \
+	"</main>\n" \
+	"<footer>Firmware v" FIRMWARE_VERSION "</footer>\n" \
 	"</body>\n" \
 	"</html>\n";
 	// TODO replace Show password/Hide password with MSG_SHOW_PASSWORD and MSG_HIDE_PASSWORD

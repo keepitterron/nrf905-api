@@ -18,6 +18,7 @@ void apiv2_AddHandlers(void) {
 	server.on(FPSTR(API_V2_FAN_LINK_URL),			HTTP_GET, apiv2_discover);
 	server.on(FPSTR(API_V2_FAN_SETVOLTAGE_URL),		HTTP_GET, apiv2_setVoltage);
 	server.on(FPSTR(API_V2_FAN_SETSPEED_URL),		HTTP_GET, apiv2_setSpeed);
+	server.on(FPSTR(API_V2_FAN_STATUS_URL),		HTTP_GET, apiv2_status);
 #endif
 }
 
@@ -299,3 +300,82 @@ void apiv2_setSpeed(void) {
 	json_sendFooter();
 }
 
+/*
+   Handler for the API v2 fan status call: queries a fan device for its current settings
+*/
+void apiv2_status(void) {
+	char		tempstr[6];
+	uint8_t	device_id,
+			speed,
+			flags,
+			voltage;
+	size_t		result;
+
+	if (!server.authenticate(config.http_username, config.http_password)) {
+		return server.requestAuthentication(DIGEST_AUTH, HTTP_HTML_AUTH_REALM, String(FPSTR(HTTP_HTML_AUTH_FAILED)));
+	}
+
+	/* Check if the device_id parameter is present */
+	if (server.hasArg(MSG_API_DEVICE_ID)) {
+		/* Check if the device_id parameter is valid */
+		if (!isHex(server.arg(MSG_API_DEVICE_ID).c_str())) {
+			json_sendReply(HTTP_CODE_OK, MSG_API_ERROR, "Parameter 'device_id' is not valid hex");
+			return;
+		}
+		device_id = strtoul(server.arg(MSG_API_DEVICE_ID).c_str(), 0, 16);
+	} else {
+		device_id = config.fan_main_unit_id;
+	}
+
+	/* Send the command to the fan unit */
+	result = fan->queryDevice(device_id, &speed, &voltage, &flags);
+	switch (result) {
+		case FAN_RESULT_SUCCESS : {
+			Serial.printf("status: ok\n");
+			json_sendHeader(HTTP_CODE_OK, MSG_API_OK, "");
+			server.sendContent(",\"devices\":{");
+			uint8ToString(device_id, tempstr);
+			server.sendContent("\"" + String(tempstr) + "\":{");
+			server.sendContent("\"type\": \"fan\",");
+			server.sendContent("\"id\": \"" + String(tempstr) + "\",");
+			sprintf(tempstr, "%.1f", ((float)voltage / 10));
+			server.sendContent("\"voltage\": " + String(tempstr) + ",");
+			server.sendContent("\"percentage\": " + String(voltage) + ",");
+			switch (speed) {
+				case FAN_SPEED_AUTO :
+					server.sendContent("\"speed\": \"auto\",");
+					break;
+
+				case FAN_SPEED_LOW :
+					server.sendContent("\"speed\": \"low\",");
+					break;
+
+				case FAN_SPEED_MEDIUM :
+					server.sendContent("\"speed\": \"medium\",");
+					break;
+
+				case FAN_SPEED_HIGH :
+					server.sendContent("\"speed\": \"high\",");
+					break;
+
+				case FAN_SPEED_MAX :
+					server.sendContent("\"speed\": \"max\",");
+					break;
+
+				default :
+					uint8ToString(speed, tempstr);
+					server.sendContent("\"speed\": \"" + String(tempstr) + "\",");
+					break;
+			}
+			server.sendContent("\"timer\": " + String(((flags & 0x01) == 0x01) ? "true" : "false") + "}}");
+			break;
+		}
+
+		default :
+			Serial.printf("status: returned %i\n", result);
+			json_sendHeader(HTTP_CODE_OK, MSG_API_NO_REPLY, "Command sent but no acknowledge was received");
+			break;
+	}
+	json_sendRxData();
+	json_sendFooter();
+}
