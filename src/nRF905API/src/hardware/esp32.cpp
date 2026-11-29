@@ -1,6 +1,7 @@
 #ifdef ARDUINO_ARCH_ESP32
 
 #include <EEPROM.h>
+#include "../../log.h"						// Log.*
 #include <SPI.h>
 #include <rom/rtc.h>		// RESET_REASON
 #include "esp32.h"
@@ -187,8 +188,7 @@ const uint32_t Board::getHeapFragmentation(void) {
 }
 
 const uint32_t Board::getHeapMaxFreeBlockSize(void) {
-//	return ESP.getMaxFreeBlockSize();
-	return 0;
+	return ESP.getMaxAllocHeap();
 }
 
 const String Board::get_core_version(void) {
@@ -294,14 +294,14 @@ uint8_t Board::SPITransfer(const uint8_t out) {
 	else
 		digitalWrite(this->_spi_cs, HIGH);
 
-	Serial.print("SPI Tx: ");
+	Log.print("SPI Tx: ");
 	serialPrintHex(&out, 1);
 
 	_spi->beginTransaction(SPISettings(this->_spi_frequency, this->_spi_bitorder, this->_spi_datamode));
 	in = _spi->transfer(out);
 	_spi->endTransaction();
 
-	Serial.print("SPI Rx: ");
+	Log.print("SPI Rx: ");
 	serialPrintHex(&in, 1);
 
 	if (this->_spi_cs_active == LOW)
@@ -320,9 +320,9 @@ void Board::SPITransfern(uint8_t * buffer, const size_t size) {
 	else
 		digitalWrite(this->_spi_cs, HIGH);
 
-//	Serial.print("SPI Tx len=");
-//	Serial.print(size);
-//	Serial.print(": ");
+//	Log.print("SPI Tx len=");
+//	Log.print(size);
+//	Log.print(": ");
 //	serialPrintHex(buffer, size);
 
 	_spi->beginTransaction(SPISettings(this->_spi_frequency, this->_spi_bitorder, this->_spi_datamode));
@@ -331,9 +331,9 @@ void Board::SPITransfern(uint8_t * buffer, const size_t size) {
 	_spi->transfer(buffer, size);
 	_spi->endTransaction();
 
-//	Serial.print("SPI Rx len=");
-//	Serial.print(size);
-//	Serial.print(": ");
+//	Log.print("SPI Rx len=");
+//	Log.print(size);
+//	Log.print(": ");
 //	serialPrintHex(buffer, size);
 
 	if (this->_spi_cs_active == LOW)

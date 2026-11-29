@@ -1,4 +1,5 @@
 #include "configwizard.h"
+#include "../../log.h"						// Log.*
 #include "html.h"
 #include "icons.h"
 #include "javascript.h"
@@ -284,7 +285,7 @@ void htmlConfigWizardFanDiscover(void) {
 	server.sendContent(	F("	<form name=\"cfgfand\" action=\"/cfgfand\" method=\"post\">\n" \
 				"		<div class=\"form-list\">\n"));
 	if (server.hasArg("plugin")) {
-		Serial.printf_P("Fan discover step 2: plugin\n");
+		Log.printf("Fan discover step 2: plugin\n");
 		server.sendContent(	F("		<div class=\"form-row\"><img alt=\"\" class=\"icon-white icon-big\" src=\"" ICON_POWER_URL "\"></div>\n" \
 					"		<div class=\"message\"><script>w('fpi')</script></div>\n" \
 					"		<div class=\"form-row\"><input type=\"submit\" autofocus id=\"next\" name=\"discover\" value=\"\"></div>\n" \
@@ -292,7 +293,7 @@ void htmlConfigWizardFanDiscover(void) {
 					"	</form>\n"));
 	}
 	else if (server.hasArg("discover")) {
-		Serial.printf_P("Fan discover step 3: link\n");
+		Log.printf("Fan discover step 3: link\n");
 
 		config.fan_my_device_type = FAN_TYPE_REMOTE_CONTROL;	// Set device type to remote control
 		config.fan_my_device_id = fan->createDeviceID();		// Create a new device ID
@@ -300,7 +301,7 @@ void htmlConfigWizardFanDiscover(void) {
 		/* Start fan discovery */
 		switch (fan->discover(config.fan_my_device_id, FAN_JOIN_DEFAULT_TIMEOUT)) {
 			case FAN_RESULT_SUCCESS :
-				Serial.printf_P("Fan configuration set: netid=%08X myid=%02X mainid=%02X\n", config.nrf905_tx_address, config.fan_my_device_id, config.fan_main_unit_id);
+				Log.printf("Fan configuration set: netid=%08X myid=%02X mainid=%02X\n", config.nrf905_tx_address, config.fan_my_device_id, config.fan_main_unit_id);
 				server.sendContent(	F("		<div class=\"form-row\"><img alt=\"\" class=\"icon-white icon-big\" src=\"" ICON_CHECK_URL "\"></div>\n" \
 							"<div class=\"message\"><script>w('nnc')</script></div>"));
 				break;
@@ -334,7 +335,7 @@ void htmlConfigWizardFanDiscover(void) {
 					"		</div>\n" \
 					"	</form>\n"));
 	} else {
-		Serial.printf_P("Fan discover step 1: unplug\n");
+		Log.printf("Fan discover step 1: unplug\n");
 		server.sendContent(	F("		<div class=\"form-row\"><img alt=\"\" class=\"icon-white icon-big\" src=\"" ICON_POWER_OFF_URL "\"></div>\n" \
 					"		<div class=\"message\"><script>w('fup')</script></div>\n" \
 					"		<div class=\"form-row\"><input type=\"submit\" autofocus id=\"next\" name=\"plugin\" value=\"\"></div>\n" \
@@ -372,7 +373,7 @@ void htmlConfigWizardFanManual(void) {
 		nrf905->encodeConfigRegisters();
 		// TODO: some sort of ping to the main unit to check if the network_id and main_unit_id is correct
 		nrf905->writeConfigRegisters();
-		Serial.printf_P("Fan configuration set: netid=%08X myid=%02X mainid=%02X\n", config.fan_network_id, config.fan_my_device_id, config.fan_main_unit_id);
+		Log.printf("Fan configuration set: netid=%08X myid=%02X mainid=%02X\n", config.fan_network_id, config.fan_my_device_id, config.fan_main_unit_id);
 		server.sendHeader(FPSTR(HTTP_HEADER_LOCATION), FPSTR(HTML_CONFIG_REBOOT_URL));
 		server.sendHeader(FPSTR(HTTP_HEADER_CACHE_CONTROL), FPSTR(HTTP_HEADER_NO_CACHE));
 		server.send(HTTP_CODE_SEE_OTHER);

@@ -15,7 +15,7 @@ const char HTML_CONTROL_PAGE[] PROGMEM = R"rawhtml(<!DOCTYPE html>
 <link rel="stylesheet" href="/s/style.css?v=)rawhtml" FIRMWARE_VERSION R"rawhtml(">
 </head>
 <body>
-<header class="bar"><a class="brand" href="/">nRF905<b>//</b>API</a><nav><a href="/fan/" aria-current="page">Control</a><a href="/cfglang">Setup</a></nav></header>
+<header class="bar"><a class="brand" href="/">nRF905<b>//</b>API</a><nav><a href="/fan/" aria-current="page">Control</a><a href="/logs/">Logs</a><a href="/cfglang">Setup</a></nav></header>
 <main>
 <div class="title">Fan control</div>
 

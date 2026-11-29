@@ -1,4 +1,5 @@
 #include <Arduino.h>				// String
+#include "log.h"						// Log.*
 #include "utils.h"				// Function declarations
 
 int hexstringToBin(const char * hexstring, uint8_t * bin, size_t max_size) {
@@ -55,12 +56,12 @@ void serialPrintHex(const uint8_t * buffer, const size_t size) {
 	size_t		n;
 
 	for (n = 0; n < size; n++) {
-		Serial.print("0x");
-		Serial.print(buffer[n] < 16 ? "0" : "");
-		Serial.print(buffer[n], HEX);
-		Serial.print(" ");
+		Log.print("0x");
+		Log.print(buffer[n] < 16 ? "0" : "");
+		Log.print(buffer[n], HEX);
+		Log.print(" ");
 	}
-	Serial.println();
+	Log.println();
 }
 
 bool isHex(const char * hexstring) {

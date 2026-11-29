@@ -1,6 +1,7 @@
 #ifdef ARDUINO_ARCH_ESP8266
 
 #include <EEPROM.h>
+#include "../../log.h"						// Log.*
 #include <SPI.h>
 #include "esp8266.h"
 #include "../../board.h"	// board-> functions
@@ -231,9 +232,9 @@ void Board::SPITransfern(uint8_t * buffer, const size_t size) {
 	else
 		digitalWrite(this->_spi_cs, HIGH);
 
-//	Serial.print("SPI Tx len=");
-//	Serial.print(size);
-//	Serial.print(": ");
+//	Log.print("SPI Tx len=");
+//	Log.print(size);
+//	Log.print(": ");
 //	serialPrintHex(buffer, size);
 
 	SPI.beginTransaction(SPISettings(this->_spi_frequency, this->_spi_bitorder, this->_spi_datamode));
@@ -242,9 +243,9 @@ void Board::SPITransfern(uint8_t * buffer, const size_t size) {
 	_spi->transfer(buffer, size);
 	SPI.endTransaction();
 
-//	Serial.print("SPI Rx len=");
-//	Serial.print(size);
-//	Serial.print(": ");
+//	Log.print("SPI Rx len=");
+//	Log.print(size);
+//	Log.print(": ");
 //	serialPrintHex(buffer, size);
 
 	if (this->_spi_cs_active == LOW)

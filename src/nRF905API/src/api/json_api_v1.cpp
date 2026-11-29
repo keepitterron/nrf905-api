@@ -1,4 +1,5 @@
 #include "../../fan.h"						// Fan class
+#include "../../log.h"						// Log.*
 #include "../../nvram.h"					// 
 #include "../../utils.h"					// binToHexString()
 #include "../html/html.h"					// HTTP_CODE_*
@@ -16,6 +17,7 @@ extern size_t				rxnum;			// Defined in nRF905API.ino
 
 void apiv1_AddHandlers(void) {
 	server.on(FPSTR(API_V1_CONFIG_URL),			HTTP_GET, apiv1_config);
+	server.on(FPSTR(API_V1_LOG_URL),			HTTP_GET, apiv1_log);
 	server.on(FPSTR(API_V1_RECEIVE_URL),			HTTP_GET, apiv1_receive);
 	server.on(FPSTR(API_V1_SEND_URL),			HTTP_GET, apiv1_send);
 	server.on(FPSTR(API_V1_STATUS_URL),			HTTP_GET, apiv1_status);
@@ -204,6 +206,51 @@ void apiv1_receive() {
 		json_sendHeader(HTTP_CODE_OK, MSG_API_RX_BUFFER_OVERFLOW, "");
 
 	json_sendRxData();
+	json_sendFooter();
+}
+
+/* Send text as the contents of a JSON string, escaped in small chunks */
+static void json_sendEscaped(const char *text, size_t length) {
+	char	chunk[256];
+	size_t	i,
+		n = 0;
+
+	for (i = 0; i < length; i++) {
+		if (n > sizeof(chunk) - 8) {
+			server.sendContent(chunk, n);
+			n = 0;
+		}
+		switch (text[i]) {
+			case '"' :	chunk[n++] = '\\'; chunk[n++] = '"';	break;
+			case '\\' :	chunk[n++] = '\\'; chunk[n++] = '\\';	break;
+			case '\n' :	chunk[n++] = '\\'; chunk[n++] = 'n';	break;
+			case '\t' :	chunk[n++] = '\\'; chunk[n++] = 't';	break;
+			default :
+				if ((uint8_t) text[i] >= 0x20)
+					chunk[n++] = text[i];
+				break;
+		}
+	}
+	if (n != 0)
+		server.sendContent(chunk, n);
+}
+
+/* Handler for the API v1 log call: the device log, and the log kept from before the last restart */
+void apiv1_log(void) {
+	if (!server.authenticate(config.http_username, config.http_password)) {
+		return server.requestAuthentication(DIGEST_AUTH, HTTP_HTML_AUTH_REALM, String(FPSTR(HTTP_HTML_AUTH_FAILED)));
+	}
+
+	json_sendHeader(HTTP_CODE_OK, MSG_API_OK, "");
+	server.sendContent(",\"uptime_ms\":" + String(millis()));
+	server.sendContent(",\"reset_cause\":\"" + String(Log.resetCause()) + "\"");
+	server.sendContent(",\"free_heap\":" + String(board->getFreeHeap()));
+	server.sendContent(",\"largest_free_block\":" + String(board->getHeapMaxFreeBlockSize()));
+	server.sendContent(",\"log\":\"");
+	Log.sendCurrent(json_sendEscaped);
+	server.sendContent("\",\"previous_log\":\"");
+	Log.sendPrevious(json_sendEscaped);
+	server.sendContent("\"");
 	json_sendFooter();
 }
 

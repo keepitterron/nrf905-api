@@ -4,6 +4,7 @@
 #include "../../board.h"				// PROGMEM
 
 const char API_V1_CONFIG_URL[] PROGMEM			= "/api/v1/config.json";
+const char API_V1_LOG_URL[] PROGMEM			= "/api/v1/log.json";
 const char API_V1_RECEIVE_URL[] PROGMEM		= "/api/v1/receive.json";
 const char API_V1_SEND_URL[] PROGMEM			= "/api/v1/send.json";
 const char API_V1_STATUS_URL[] PROGMEM			= "/api/v1/status.json";
@@ -15,6 +16,7 @@ const char API_V1_ZEHNDER_CONFIG_URL[] PROGMEM		= "/api/v1/zehnder/config.json";
 
 void apiv1_AddHandlers(void);
 void apiv1_config(void);
+void apiv1_log(void);
 void apiv1_receive(void);
 void apiv1_send(void);
 void apiv1_status(void);

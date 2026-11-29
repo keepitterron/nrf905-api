@@ -1,4 +1,5 @@
 #include "json_api.h"						// 
+#include "../../log.h"						// Log.*
 #include "../hardware/nrf905.h"				// NRF905_REGISTER_COUNT, nrf905->*
 #include "../html/html.h"					// HTTP_CODE_*
 #include "../language/language.h"				// MSG_API_*
@@ -12,7 +13,8 @@ extern bool				rx_buffer_overflow;	// Defined in nRF905API.ino
 extern size_t				rxnum;			// Defined in nRF905API.ino
 
 void json_sendHeader(const int httpCode, const char *result, const char *errormsg) {
-	Serial.printf("http: %s\n", server.uri().c_str());
+	if (server.uri() != "/api/v1/log.json")			// The log page polls this; keep it out of the log
+		Log.printf("http: %s\n", server.uri().c_str());
 
 	server.setContentLength(CONTENT_LENGTH_UNKNOWN);	// Start chunked HTTP transfer
 	server.send(httpCode, HTTP_JSON_RESPONSE, "");
