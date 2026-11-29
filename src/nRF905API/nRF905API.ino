@@ -37,6 +37,7 @@ uint8_t	txbuffer[NRF905_MAX_FRAMESIZE] = {0},
 unsigned long	startTime;
 unsigned long	wifiDisconnectedSince = 0;
 unsigned long	lastHeapLog = 0;
+bool		clockSynced = false;
 
 
 
@@ -151,6 +152,7 @@ void setup() {
 
 	board->setOnBoardLED(false);	// Turn off on-board LED to signal WiFi client-mode
 	WiFi.setAutoReconnect(true);
+	configTzTime(TIME_ZONE, TIME_SERVER_1, TIME_SERVER_2);	// Sync the clock in the background, for log timestamps
 	Log.println("WiFi: IP address: " + WiFi.localIP().toString());
 #if NRF905API_IPV6 == 1
 	Log.printf("WiFi: IP6 address: ");
@@ -172,11 +174,18 @@ void setup() {
 
 
 #if NRF905API_OTA == 1
-	Log.printf("ota: ");
-	ArduinoOTA.setPort(config.ota_port);
+	/* Firmware updates over WiFi: the Arduino IDE lists the device under Tools > Port, password = web login password */
+	Log.printf("OTA: ");
 	ArduinoOTA.setHostname(config.wifi_hostname);
-	ArduinoOTA.setPasswordHash(config.ota_password);
+	ArduinoOTA.setPassword(config.http_password);
+	ArduinoOTA.setMdnsEnabled(false);			// mDNS is already running, announce OTA through it
+	ArduinoOTA.onStart([]() { Log.printf("OTA: update started\n"); nrf905->setModeIdle(); });
+	ArduinoOTA.onEnd([]() { Log.printf("OTA: update done, restarting\n"); });
+	ArduinoOTA.onError([](ota_error_t error) { Log.printf("OTA: update failed (error %u)\n", error); nrf905->setModeReceive(); });
 	ArduinoOTA.begin();
+#if NRF905API_MDNS == 1
+	MDNS.enableArduino(3232, strlen(config.http_password) != 0);
+#endif
 	Log.printf("started\n");
 #endif
 
@@ -226,6 +235,12 @@ void loop() {
 	} else if ((millis() - wifiDisconnectedSince) > MAX_WIFI_DISCONNECTED_TIME) {
 		Log.printf("WiFi: connection lost for too long, restarting\n");
 		board->reset();
+	}
+
+	/* Log when the clock has been set: from here on log lines carry the date and time */
+	if ((clockSynced == false) && (time(nullptr) > LOG_VALID_TIME)) {
+		clockSynced = true;
+		Log.printf("Clock: synced\n");
 	}
 
 	/* Log memory use now and then, to spot leaks */

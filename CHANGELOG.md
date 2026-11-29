@@ -13,6 +13,8 @@ v1.1.0
 * Memory use is logged every 10 minutes
 * ESP32 only: removed ESP8266 and Raspberry Pi support
 * Removed HTTPS, SSDP and NTP support
+* Firmware updates over WiFi from the Arduino IDE (OTA), using the web login password
+* Log lines carry the local date and time once the clock has synced from the internet
 * Removed the radio scan test endpoints and the deprecated /api/v1/zehnder/* endpoints
 * Removed the /config page and the advanced setup step
 * Removed the PCB designs, Home Assistant integration and their documentation

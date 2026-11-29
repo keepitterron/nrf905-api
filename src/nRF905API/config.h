@@ -11,7 +11,12 @@
 /* Include or exclude additional functionality when compiling */
 #define NRF905API_IPV6			1					// Enable IPv6
 #define NRF905API_MDNS			1					// Enable mDNS: reachable as <hostname>.local
-#define NRF905API_OTA			0					// Enable OTA (Over-The-Air) firmware upgrades for the ESP module
+#define NRF905API_OTA			1					// Enable OTA (Over-The-Air) firmware upgrades from the Arduino IDE
+
+/* Clock: real-time log timestamps */
+#define TIME_ZONE			"CET-1CEST,M3.5.0,M10.5.0/3"		// Europe/Amsterdam, with daylight saving time (POSIX TZ format)
+#define TIME_SERVER_1			"pool.ntp.org"
+#define TIME_SERVER_2			"time.google.com"
 #define NRF905API_FAN			1					// Include API endpoints for Zehnder & BUVA fan equipment TODO
 
 /* Language */

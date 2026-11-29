@@ -2,6 +2,7 @@
 
 #include <esp_system.h>					// esp_reset_reason()
 #include <esp_attr.h>					// RTC_NOINIT_ATTR
+#include <time.h>					// time(), localtime_r(), strftime()
 
 #define LOG_MAGIC	0x4C4F4731				// "LOG1": marks the persistent buffer as valid
 
@@ -39,12 +40,20 @@ void Logger::begin(void) {
 }
 
 void Logger::store(char c) {
-	char	stamp[16];
-	size_t	i, n;
+	char		stamp[32];
+	size_t		i, n;
+	time_t		now;
+	struct tm	local;
 
 	if (this->_at_line_start) {
 		this->_at_line_start = false;
-		n = snprintf(stamp, sizeof(stamp), "[%lu.%03lu] ", millis() / 1000, millis() % 1000);
+		now = time(nullptr);
+		if (now > LOG_VALID_TIME) {				// Clock is set: local date and time
+			localtime_r(&now, &local);
+			n = strftime(stamp, sizeof(stamp), "[%Y-%m-%d %H:%M:%S] ", &local);
+		} else {						// Not yet: seconds since boot
+			n = snprintf(stamp, sizeof(stamp), "[%lu.%03lu] ", millis() / 1000, millis() % 1000);
+		}
 		for (i = 0; i < n; i++)
 			this->store(stamp[i]);
 	}

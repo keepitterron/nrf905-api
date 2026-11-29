@@ -47,6 +47,18 @@ These are the defaults in `src/nRF905API/src/hardware/esp32.h`, so nothing needs
 
 Settings live in the ESP32's flash, so re-flashing keeps the WiFi and fan link.
 
+### Updating over WiFi
+
+Once the device is on the home WiFi, new firmware can be uploaded without a cable:
+
+1. In the Arduino IDE, open *Tools → Port*. Under *Network ports* the device shows up by its hostname
+   (`nrf905-api` at its current IP).
+2. Select it and upload as usual.
+3. When the IDE asks for a password, use the web login password.
+
+The *Logs* page shows `OTA: update started` and `OTA: update done, restarting`. If the network port doesn't appear,
+make sure the Mac is on the same WiFi, or flash over USB.
+
 ## First-time setup
 
 Only needed on a blank board, or after clearing the settings.
@@ -88,7 +100,9 @@ Login: the username and password set in the wizard (defaults `admin` / `nrf905`)
 
 - **Device:** uptime, free memory, largest free memory block, and why it last restarted (power on, software
   restart, crash, task or interrupt watchdog, brownout).
-- **Current log:** the last ~4 KB of log lines, each stamped with seconds since boot. It refreshes every 5 seconds.
+- **Current log:** the last ~4 KB of log lines. It refreshes every 5 seconds. Lines carry the local date and time
+  (Europe/Amsterdam) once the clock has synced from the internet, a few seconds after joining WiFi. Lines from before
+  that carry seconds since boot.
 - **Before last restart:** the log lines from just before the last restart. They survive crashes, watchdog resets and
   restarts, but not a power cut.
 - **Download** saves both logs and the device info as a text file.

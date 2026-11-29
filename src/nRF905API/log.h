@@ -11,6 +11,7 @@
 
 #define LOG_BUFFER_SIZE		4096				// Bytes of log kept in memory
 #define LOG_HEAP_INTERVAL	600000				// Log memory usage every 10 minutes
+#define LOG_VALID_TIME		1700000000			// Clock is set once it's past November 2023
 
 class Logger : public Print {
 	public:
