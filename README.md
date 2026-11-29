@@ -82,6 +82,21 @@ Login: the username and password set in the wizard (defaults `admin` / `nrf905`)
 
 *Setup* in the top bar reopens the wizard.
 
+## Logs
+
+*Logs* in the top bar (`/logs/`) shows what the device has been printing, without a USB cable:
+
+- **Device:** uptime, free memory, largest free memory block, and why it last restarted (power on, software
+  restart, crash, task or interrupt watchdog, brownout).
+- **Current log:** the last ~4 KB of log lines, each stamped with seconds since boot. It refreshes every 5 seconds.
+- **Before last restart:** the log lines from just before the last restart. They survive crashes, watchdog resets and
+  restarts, but not a power cut.
+- **Download** saves both logs and the device info as a text file.
+
+Memory use is logged every 10 minutes, so a slow memory leak shows up as `free=` going down over hours. The crash dump
+itself (registers and backtrace) is printed by the ESP32's panic handler and only appears on the USB serial port
+(Serial Monitor at 115200 baud).
+
 ## Home Assistant
 
 Home Assistant calls the JSON endpoints directly. In `secrets.yaml`:
@@ -157,6 +172,7 @@ preset; whether `setvoltage.json?voltage=0` stops the ComfoFan S is untested.
 | Endpoint | Does |
 |----------|------|
 | `/api/v1/status.json` | Board, WiFi and radio status, including the stored fan link |
+| `/api/v1/log.json` | Uptime, memory, last restart cause, current log and the log from before the last restart |
 | `/api/v1/systemconfig.json?reset=true` | Restarts the ESP32 |
 | `/api/v1/systemconfig.json?nvram=clear` | Clears all settings (back to first-time setup) |
 | `/api/v1/receive.json` | Radio frames received since the last call |
@@ -168,8 +184,9 @@ preset; whether `setvoltage.json?voltage=0` stops the ComfoFan S is untested.
 - **`nrf905.status` is `failed` in `/api/v1/status.json`** (status register `00`, all addresses zero): the radio isn't
   answering over SPI. Check the CSN wire is on GPIO 15 and the others match the wiring table.
 - **Commands return `no_reply`:** the fan didn't confirm. Check the antenna and distance, then try again.
-- **Crashes or restarts:** open the Serial Monitor at 115200 baud. The reset reason is printed at boot and in
-  `/api/v1/status.json`.
+- **Crashes or restarts:** open the *Logs* page. *Last restart* says what kind of reset it was, and *Before last
+  restart* shows what the device was doing just before. For the full crash dump, connect USB and open the Serial
+  Monitor at 115200 baud.
 
 ## Credits
 

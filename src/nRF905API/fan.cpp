@@ -1,4 +1,5 @@
 #include <cstdint>						// uint8_t, uint16_t, uint32_t
+#include "log.h"						// Log.*
 #include "board.h"						// board->*
 #include "fan.h"
 #include "nvram.h"						// NVRAMBuffer
@@ -40,7 +41,7 @@ size_t Fan::discover(const uint8_t device_id, const uint32_t timeout) {
 
 	uint8_t payload[FAN_FRAMESIZE] = {0x04, 0x00, device_type, device_id, FAN_TTL, FAN_NETWORK_JOIN_ACK, 0x04, 0xa5, 0x5a, 0x5a, 0xa5, 0x00, 0x00, 0x00, 0x00, 0x00};
 
-	Serial.println("Debug: My ID is 0x"+(String(device_id, HEX))+". Searching...");
+	Log.println("Debug: My ID is 0x"+(String(device_id, HEX))+". Searching...");
 
 	/* Set transmit and receive network address to Link address */
 	nrf905->setModeIdle();		// Set the nRF905 to idle mode
@@ -64,7 +65,7 @@ size_t Fan::discover(const uint8_t device_id, const uint32_t timeout) {
 				case FAN_NETWORK_JOIN_OPEN :	// Received linking request from main unit
 					if (result != FAN_RESULT_SUCCESS) {
 						for (int t=0; t < 16; t++) {
-							Serial.printf("%02X:", rxbuffer[i][t]);
+							Log.printf("%02X:", rxbuffer[i][t]);
 						}
 
 						network_id = (rxbuffer[i][0x07] | (rxbuffer[i][0x08] << 8) | (rxbuffer[i][0x09] << 16) | (rxbuffer[i][0x0A] << 24));
@@ -73,7 +74,7 @@ size_t Fan::discover(const uint8_t device_id, const uint32_t timeout) {
 					break;
 
 				default :
-					Serial.println("Debug: Received unknown frame type 0x"+(String(frametype, HEX))+" from ID 0x"+(String(tx_id, HEX))+" on network 0x"+(String(network_id, HEX)));
+					Log.println("Debug: Received unknown frame type 0x"+(String(frametype, HEX))+" from ID 0x"+(String(tx_id, HEX))+" on network 0x"+(String(network_id, HEX)));
 					break;
 			}
 		}
@@ -83,7 +84,7 @@ size_t Fan::discover(const uint8_t device_id, const uint32_t timeout) {
 
 	/* Found a main unit, so send a join request */
 	if (result == FAN_RESULT_SUCCESS) {
-		Serial.printf("discover: Found unit type 0x%02X with ID 0x%02X on network 0x%08X\n", tx_type, tx_id, network_id);
+		Log.printf("discover: Found unit type 0x%02X with ID 0x%02X on network 0x%08X\n", tx_type, tx_id, network_id);
 		payload[0x00] = FAN_TYPE_MAIN_UNIT;			// Set type to main unit
 		payload[0x01] = tx_id;					// Set ID to the ID of the main unit
 		payload[0x05] = FAN_NETWORK_JOIN_REQUEST;		// Request to connect to network
@@ -98,7 +99,7 @@ size_t Fan::discover(const uint8_t device_id, const uint32_t timeout) {
 		nrf905->writeConfigRegisters();
 		nrf905->writeTxPayload(payload);
 		for (int t=0; t < 16; t++) {
-			Serial.printf("%02X:", payload[t]);
+			Log.printf("%02X:", payload[t]);
 		}
 		clearRx();						// Discard frames received before this command
 		result = FAN_REPLY_TIMEOUT;
@@ -117,16 +118,16 @@ size_t Fan::discover(const uint8_t device_id, const uint32_t timeout) {
 					case FAN_FRAME_04 :	// Main unit link was succesful (acknowledge) BETA TESTING for ComfoAir E300 RF
 						if ((rx_type == device_type) && (rx_id == device_id) && (tx_type == config.fan_main_unit_type) && (tx_id == config.fan_main_unit_id)) {
 							if (result != FAN_RESULT_SUCCESS) {
-								Serial.println("Debug: Link successful to unit with ID 0x"+(String(tx_id, HEX))+" on network 0x"+(String(network_id, HEX)));
+								Log.println("Debug: Link successful to unit with ID 0x"+(String(tx_id, HEX))+" on network 0x"+(String(network_id, HEX)));
 								result = FAN_RESULT_SUCCESS;
 							}
 						} else {
-							Serial.println("Debug: Received unknown link succes from ID 0x"+(String(tx_id, HEX))+" on network 0x"+(String(network_id, HEX)));
+							Log.println("Debug: Received unknown link succes from ID 0x"+(String(tx_id, HEX))+" on network 0x"+(String(network_id, HEX)));
 						}
 						break;
 
 					default :
-						Serial.println("Debug: Received unknown frame type 0x"+(String(frametype, HEX))+" from ID 0x"+(String(tx_id, HEX))+" on network 0x"+(String(network_id, HEX)));
+						Log.println("Debug: Received unknown frame type 0x"+(String(frametype, HEX))+" from ID 0x"+(String(tx_id, HEX))+" on network 0x"+(String(network_id, HEX)));
 						break;
 				}
 			}
@@ -137,7 +138,7 @@ size_t Fan::discover(const uint8_t device_id, const uint32_t timeout) {
 
 	if (result == FAN_RESULT_SUCCESS) {
 		/* Send request to join network */
-		Serial.printf("Debug: sending join request acknowledge 0x0b\n");
+		Log.printf("Debug: sending join request acknowledge 0x0b\n");
 		payload[0x05] = FAN_FRAME_0B;	// 0x0B acknowledgee link successful
 		payload[0x06] = 0x00;	// No parameters
 		payload[0x07] = 0x00;	// Clear rest of payload buffer
@@ -149,10 +150,10 @@ size_t Fan::discover(const uint8_t device_id, const uint32_t timeout) {
 			for (i = 0; i < rxnum; i++) {			// Process all received replies
 				if (rxbuffer[i][0x05] == FAN_TYPE_QUERY_NETWORK) {
 					if (result != FAN_RESULT_SUCCESS)
-						Serial.print("Debug: received network join success 0x0D\n");
+						Log.print("Debug: received network join success 0x0D\n");
 					if ((rxbuffer[i][0x00] == tx_type) && (rxbuffer[i][0x01] == tx_id) && (rxbuffer[i][0x02] == tx_type) && (rxbuffer[i][0x03] == tx_id)) {
 						if (result != FAN_RESULT_SUCCESS) {
-							Serial.printf("Debug: 0x0D sanity check: ok\n");
+							Log.printf("Debug: 0x0D sanity check: ok\n");
 							result = FAN_RESULT_SUCCESS;
 						}
 					}
@@ -172,12 +173,12 @@ size_t Fan::discover(const uint8_t device_id, const uint32_t timeout) {
 			nrf905->writeTxAddress();
 			nrf905->encodeConfigRegisters();
 			nrf905->writeConfigRegisters();
-			Serial.printf("Debug: join successful\n");
+			Log.printf("Debug: join successful\n");
 		} else {
-			Serial.printf("Debug: unable to complete join transaction\n");
+			Log.printf("Debug: unable to complete join transaction\n");
 		}
 	} else {
-		Serial.printf("Debug: no networks found\n");
+		Log.printf("Debug: no networks found\n");
 	}
 
 	return result;
@@ -209,16 +210,16 @@ size_t Fan::setSpeed(const uint8_t speed, const uint8_t timer) {
 			frametype = rxbuffer[i][0x05];					// TODO: use a struct for rxbuffer, and do something like rxbuffer.frametype ?
 			switch (frametype) {
 				case FAN_FRAME_SETSPEED :				// Retransmit of command by main unit (mesh networking)
-//					Serial.println((String)"Debug: received 0x02");
+//					Log.println((String)"Debug: received 0x02");
 					break;
 
 				case FAN_FRAME_SETSPEED_REPLY :			// Retransmision from main unit of reply to command 0x05 from RFZ (mesh networking)
-//					Serial.println((String)"Debug: received 0x05");
+//					Log.println((String)"Debug: received 0x05");
 					break;
 
 				case FAN_TYPE_FAN_SETTINGS :			// Reply / info request???
 					if ((result != FAN_RESULT_SUCCESS) && (rx_type == config.fan_my_device_type) && (rx_id == config.fan_my_device_id)) {
-						Serial.println((String)"Debug: sending reply to 0x07");
+						Log.println((String)"Debug: sending reply to 0x07");
 						payload[0x05] = FAN_FRAME_SETSPEED_REPLY;	// Reply to 0x07
 						payload[0x06] = 0x03;				// 3 parameters
 						payload[0x07] = 0x54;				// ???
@@ -232,7 +233,7 @@ size_t Fan::setSpeed(const uint8_t speed, const uint8_t timer) {
 					break;
 
 				default :
-					Serial.println((String)"Debug: Received unknown frame type 0x"+(String(frametype, HEX))+" from ID 0x"+(String(tx_id, HEX))+" on network 0x"+(String(nrf905->getRxAddress(), HEX)));
+					Log.println((String)"Debug: Received unknown frame type 0x"+(String(frametype, HEX))+" from ID 0x"+(String(tx_id, HEX))+" on network 0x"+(String(nrf905->getRxAddress(), HEX)));
 					break;
 			}
 		}
@@ -262,12 +263,12 @@ size_t Fan::setVoltage(const uint8_t voltage) {
 			frametype = rxbuffer[i][0x05];		// TODO: use a struct for rxbuffer, and do something like rxbuffer.frametype ?
 			switch (frametype) {
 				case FAN_FRAME_SETVOLTAGE :		// 0x01: Retransmit of command by main unit (mesh networking)
-//					Serial.println((String)"Debug: received 0x01");
+//					Log.println((String)"Debug: received 0x01");
 					break;
 
 				case FAN_TYPE_FAN_SETTINGS :			// 0x07: Reply / info request??? TODO replace 0xFF with correct value
 					if ((result != FAN_RESULT_SUCCESS) && (rx_type == config.fan_my_device_type) && (rx_id == config.fan_my_device_id)) {
-						Serial.println((String)"Debug: sending reply to 0x07");
+						Log.println((String)"Debug: sending reply to 0x07");
 						payload[0x05] = FAN_FRAME_SETVOLTAGE_REPLY;	// Reply to 0x07
 						payload[0x06] = 0x03;				// 3 parameters
 						payload[0x07] = 0x76;				// ???
@@ -281,11 +282,11 @@ size_t Fan::setVoltage(const uint8_t voltage) {
 					break;
 
 				case FAN_FRAME_SETVOLTAGE_REPLY :				// 0x1D: Retransmision from main unit of reply to command 0x1D from RFZ (mesh networking)
-//					Serial.println((String)"Debug: received 0x1D");
+//					Log.println((String)"Debug: received 0x1D");
 					break;
 
 				default :
-					Serial.println((String)"Debug: Received unknown frame type 0x"+(String(frametype, HEX))+" from ID 0x"+(String(tx_id, HEX))+" on network 0x"+(String(nrf905->getRxAddress(), HEX)));
+					Log.println((String)"Debug: Received unknown frame type 0x"+(String(frametype, HEX))+" from ID 0x"+(String(tx_id, HEX))+" on network 0x"+(String(nrf905->getRxAddress(), HEX)));
 					break;
 			}
 		}
@@ -320,7 +321,7 @@ size_t Fan::queryDevice(const uint8_t id, uint8_t *speed, uint8_t *voltage, uint
 						*voltage = rxbuffer[i][0x08];
 						*timer = rxbuffer[i][0x09];
 						result = FAN_RESULT_SUCCESS;
-						Serial.printf("Debug: received fan settings; speed=%02X voltage=%i timer=%i\n", *speed, *voltage, *timer);
+						Log.printf("Debug: received fan settings; speed=%02X voltage=%i timer=%i\n", *speed, *voltage, *timer);
 					}
 					break;
 
@@ -329,7 +330,7 @@ size_t Fan::queryDevice(const uint8_t id, uint8_t *speed, uint8_t *voltage, uint
 					break;
 
 				default :
-					Serial.println((String)"Debug: Received unknown frame type 0x"+(String(frametype, HEX))+" from ID 0x"+(String(tx_id, HEX))+" on network 0x"+(String(nrf905->getRxAddress(), HEX)));
+					Log.println((String)"Debug: Received unknown frame type 0x"+(String(frametype, HEX))+" from ID 0x"+(String(tx_id, HEX))+" on network 0x"+(String(nrf905->getRxAddress(), HEX)));
 					break;
 			}
 		}
@@ -357,10 +358,10 @@ size_t Fan::networkScan(const uint32_t start, const uint32_t end) {
 	for (i = start; i <= end; i++) {
 		nrf905->setTxAddress(i);
 		nrf905->writeTxAddress();
-		Serial.printf("netscan for %08X ", i);
+		Log.printf("netscan for %08X ", i);
 		if (this->transmitData(1) == FAN_RESULT_SUCCESS) {
 			n++;
-			Serial.printf("Found network %08X.\f", i);
+			Log.printf("Found network %08X.\f", i);
 		}
 	}
 
@@ -383,7 +384,7 @@ size_t Fan::deviceScan(const uint32_t address) {
 		nrf905->writeTxPayload(payload);
 		if (this->transmitData(FAN_TX_RETRIES) == FAN_RESULT_SUCCESS) {
 			retval++;
-			Serial.printf("Found device %02X in network %08X.\f", i, config.fan_network_id);
+			Log.printf("Found device %02X in network %08X.\f", i, config.fan_network_id);
 		}
 	}
 
@@ -407,7 +408,7 @@ size_t Fan::portScan(const uint32_t network, const uint8_t to_device_type, const
 			nrf905->writeTxPayload(payload);
 			if (this->transmitData(FAN_TX_RETRIES) == FAN_RESULT_SUCCESS) {
 				retval++;
-				Serial.printf("portScan: device_id: %02X found open port %02X (param length: %02X)\n", to_device_id, i, j);
+				Log.printf("portScan: device_id: %02X found open port %02X (param length: %02X)\n", to_device_id, i, j);
 			}
 		}
 	}

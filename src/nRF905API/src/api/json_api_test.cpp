@@ -1,4 +1,5 @@
 #include "json_api.h"						// json_sendReply(), HTTP_JSON_RESPONSE
+#include "../../log.h"						// Log.*
 #include "json_api_test.h"					// API_V2_FAN_*_URL
 #include "json_api_v2_fan.h"					// apiv2_status()
 #include "../../config.h"					// NRF905API_FAN
@@ -66,9 +67,9 @@ void apiv2_networkScan(void) {
 	}
 
 	/* Start the network scan */
-	Serial.printf("Network scan from %08X to %08X", start, end);
+	Log.printf("Network scan from %08X to %08X", start, end);
 	result = fan->networkScan(start, end);
-	Serial.printf(" done - found %i open networks.\n", result);
+	Log.printf(" done - found %i open networks.\n", result);
 
 	/* Write HTTP result */
 	json_sendHeader(HTTP_CODE_OK, MSG_API_OK, "");
@@ -85,11 +86,11 @@ void apiv2_deviceScan(void) {
 		return server.requestAuthentication(DIGEST_AUTH, HTTP_HTML_AUTH_REALM, String(FPSTR(HTTP_HTML_AUTH_FAILED)));
 	}
 
-	Serial.printf("Device scan on network %08X", config.nrf905_tx_address);
+	Log.printf("Device scan on network %08X", config.nrf905_tx_address);
 
 	result = fan->deviceScan(config.nrf905_tx_address);
 
-	Serial.println("Done");
+	Log.println("Done");
 
 	/* Write HTTP result */
 	json_sendHeader(HTTP_CODE_OK, MSG_API_OK, "");
@@ -134,11 +135,11 @@ void apiv2_portScan(void) {
 		device_id = strtoul(server.arg(MSG_API_DEVICE_ID).c_str(), 0, 16);
 	}
 
-	Serial.printf("Port scan on device type %02X device id %02X on network %02X", device_type, device_id, config.nrf905_tx_address);
+	Log.printf("Port scan on device type %02X device id %02X on network %02X", device_type, device_id, config.nrf905_tx_address);
 
 	result = fan->portScan(config.nrf905_tx_address, device_type, device_id, 0x01, 0x01);
 
-	Serial.println("Done");
+	Log.println("Done");
 
 	/* Write HTTP result */
 	json_sendHeader(HTTP_CODE_OK, MSG_API_OK, "");

@@ -1,4 +1,6 @@
 #include "html.h"
+#include "../../log.h"						// Log.*
+#include "logs.h"						// HTML_LOGS_PAGE
 #include "control.h"					// HTML_CONTROL_PAGE
 #include "configwizard.h"					// HTML_CONFIG_LANGUAGE_URL
 #include "icons.h"
@@ -17,6 +19,7 @@ void htmlAddHandlers(void) {
 	server.on(FPSTR(HTML_ROOT_URL)		, htmlRoot);
 	server.on(FPSTR(HTML_CONFIG_URL)	, htmlConfig);
 	server.on(FPSTR(HTML_FAN_URL)		, htmlFan);
+	server.on(FPSTR(HTML_LOGS_URL)		, htmlLogs);
 }
 
 /*
@@ -115,7 +118,7 @@ void htmlConfig() {
 		server.sendContent("	<div class=\"message\">WiFi is now configured for SSID " + String(config.wifi_ssid) + ". Rebooting...</div>\n");
 		htmlFooter();
 
-		Serial.printf("WiFi SSID set to %s\n", config.wifi_ssid);
+		Log.printf("WiFi SSID set to %s\n", config.wifi_ssid);
 
 		delay(5000);
 		board->reset();
@@ -179,8 +182,20 @@ void htmlFan(void) {
 	server.send_P(HTTP_CODE_OK, HTTP_HTML_RESPONSE, HTML_CONTROL_PAGE);
 }
 
+/* Handler for the device log page */
+void htmlLogs(void) {
+	if ((strlen(config.http_username) != 0) && (strlen(config.http_password) != 0)) {
+		if (!server.authenticate(config.http_username, config.http_password)) {
+			return server.requestAuthentication(DIGEST_AUTH, HTTP_HTML_AUTH_REALM, HTTP_HTML_AUTH_FAILED);
+		}
+	}
+
+	server.sendHeader(FPSTR(HTTP_HEADER_CACHE_CONTROL), FPSTR(HTTP_HEADER_NO_CACHE));
+	server.send_P(HTTP_CODE_OK, HTTP_HTML_RESPONSE, HTML_LOGS_PAGE);
+}
+
 void htmlHeader(void) {
-	Serial.println("http: " + server.uri());
+	Log.println("http: " + server.uri());
 
 	server.setContentLength(CONTENT_LENGTH_UNKNOWN);	// Start chunked HTTP transfer
 	server.send(HTTP_CODE_OK, HTTP_HTML_RESPONSE, "");

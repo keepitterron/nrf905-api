@@ -51,6 +51,11 @@ button.ghost:hover{color:var(--accent);border-color:var(--accent)}
 .meter{height:8px;margin:14px 0 8px;background:#07090f;border:1px solid var(--line);border-radius:999px;overflow:hidden}
 .meter i{display:block;width:0;height:100%;background:linear-gradient(90deg,var(--accent2),var(--accent));box-shadow:0 0 16px rgba(255,178,62,.6);transition:width .4s}
 .hint{font:12px var(--mono);color:var(--muted)}
+.stat b.small{font-size:14px;line-height:1.35;margin-top:4px}
+.actions{display:flex;gap:6px}
+.check{display:flex;align-items:center;gap:8px;font:11px var(--mono);letter-spacing:.14em;text-transform:uppercase;cursor:pointer}
+.check input{width:16px;height:16px;padding:0;accent-color:var(--accent)}
+.log.tall{max-height:420px;min-height:120px}
 .seg{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-bottom:14px}
 .seg button{min-width:0;padding:14px 6px;color:var(--text);background:#07090f;border:1px solid var(--line);box-shadow:none}
 .seg button.on{color:#140d00;background:linear-gradient(180deg,#ffc96b,var(--accent));border-color:var(--accent);box-shadow:0 0 20px rgba(255,178,62,.35)}

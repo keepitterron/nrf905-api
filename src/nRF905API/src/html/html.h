@@ -17,6 +17,7 @@
 const char HTML_ROOT_URL[] PROGMEM		= "/";
 const char HTML_CONFIG_URL[] PROGMEM		= "/config";
 const char HTML_FAN_URL[] PROGMEM		= "/fan/";
+const char HTML_LOGS_URL[] PROGMEM		= "/logs/";
 
 /* HTTP content types */
 const char HTTP_HTML_RESPONSE[] PROGMEM	= "text/html; charset=utf-8;";
@@ -51,7 +52,7 @@ const char HTML_HEADER2[] PROGMEM		= \
 	"<script src=\"/s/lang_en.js?v=" FIRMWARE_VERSION "\"></script>\n" \
 	"</head>\n" \
 	"<body onload=\"setlang();\">\n" \
-	"<header class=\"bar\"><a class=\"brand\" href=\"/\">nRF905<b>//</b>API</a><nav><a href=\"/fan/\">Control</a><a href=\"/cfglang\" aria-current=\"page\">Setup</a></nav></header>\n" \
+	"<header class=\"bar\"><a class=\"brand\" href=\"/\">nRF905<b>//</b>API</a><nav><a href=\"/fan/\">Control</a><a href=\"/logs/\">Logs</a><a href=\"/cfglang\" aria-current=\"page\">Setup</a></nav></header>\n" \
 	"<main>\n" \
 	"	<div class=\"title\">";
 
@@ -69,6 +70,7 @@ void htmlAddHandlers(void);
 void htmlRoot(void);
 void htmlConfig(void);
 void htmlFan(void);
+void htmlLogs(void);
 void htmlHeader(void);
 void htmlFooter(void);
 

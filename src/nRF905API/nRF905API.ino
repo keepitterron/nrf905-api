@@ -4,6 +4,7 @@
 */
 
 #include "nRF905API.h"
+#include "log.h"						// Log.*
 #include "board.h"
 #include "fan.h"						// Fan class
 #include "nvram.h"						// NVRAMBuffer
@@ -44,6 +45,7 @@ uint8_t	txbuffer[NRF905_MAX_FRAMESIZE] = {0},
 		rxbuffer[rxbuffersize][NRF905_MAX_FRAMESIZE] = {0};
 unsigned long	startTime;
 unsigned long	wifiDisconnectedSince = 0;
+unsigned long	lastHeapLog = 0;
 
 
 
@@ -54,7 +56,8 @@ unsigned long	wifiDisconnectedSince = 0;
 void setup() {
 	uint8_t	wifi_connect_retries;
 	bool		configured;
-	
+
+	Log.begin();			// Before anything is logged: keeps the log from before the last restart
 	delay(2000);			// Delay so the serial monitor can start up TODO remove in final release
 
 	// Set up hardware board
@@ -63,13 +66,14 @@ void setup() {
 
 	// Setup the serial connection
 	Serial.begin(SERIAL_SPEED);
-	Serial.printf("\n%s version %s\n", firmware_title, firmware_version);
+	Log.printf("\n%s version %s\n", firmware_title, firmware_version);
+	Log.printf("Reset cause: %s\n", Log.resetCause());
 
 	// Setup nRF905
 	if (nrf905->init(NRF905_XTAL_FREQUENCY, NRF905_CLKOUT_FREQUENCY, false) == false)
-		Serial.printf("nRF905: config failed\n");
+		Log.printf("nRF905: config failed\n");
 	else
-		Serial.printf("nRF905: config ok\n");
+		Log.printf("nRF905: config ok\n");
 	nrf905->setModeIdle();
 
 	// Setup EEPROM
@@ -86,36 +90,36 @@ void setup() {
 		WiFi.begin(config.wifi_ssid, config.wifi_password);
 		board->set_hostname(config.wifi_hostname);
 
-		Serial.printf("WiFi: Connecting to %s", config.wifi_ssid);
+		Log.printf("WiFi: Connecting to %s", config.wifi_ssid);
 		wifi_connect_retries = 0;
 		while ((WiFi.status() != WL_CONNECTED) && (wifi_connect_retries < MAX_WIFI_CONNECT_RETRIES)) {
 			board->setOnBoardLED(!board->getOnBoardLED());	// Toggle onboard LED
 			delay(500);
-			Serial.printf(".");
+			Log.printf(".");
 			wifi_connect_retries++;
 		}
 		if (wifi_connect_retries >= MAX_WIFI_CONNECT_RETRIES) {
-			Serial.printf(" failed\n");
+			Log.printf(" failed\n");
 		} else {
-			Serial.printf(" connected\n");
+			Log.printf(" connected\n");
 		}
 	}
 
 	if (WiFi.status() != WL_CONNECTED) {
 		board->setOnBoardLED(true);	// Turn on on-board LED to signal WiFi AP-mode
-		Serial.printf("Switching to AP mode\n");
+		Log.printf("Switching to AP mode\n");
 		WiFi.mode(WIFI_OFF);
 		WiFi.softAPdisconnect(true);
 		delay(1000);
 		WiFi.mode(WIFI_AP);
 //		if(!WiFi.softAPConfig(IPAddress(192, 168, 4, 1), IPAddress(192, 168, 4, 1), IPAddress(255, 255, 255, 0))) {
-//			Serial.printf("SoftAP config failed\n");
+//			Log.printf("SoftAP config failed\n");
 //		}
-		Serial.printf(WiFi.softAP(WIFI_AP_SSID, WIFI_AP_PASSWORD) ? "WiFi SoftAP: setup done\n" : "WiFi SoftAP: setup failed\n");
+		Log.printf(WiFi.softAP(WIFI_AP_SSID, WIFI_AP_PASSWORD) ? "WiFi SoftAP: setup done\n" : "WiFi SoftAP: setup failed\n");
 		delay(200);
 		dnsServer.start(53, "*", IPAddress(192, 168, 4, 1));
-		Serial.printf("WiFi SoftAP: IP address: ");
-		Serial.println(WiFi.softAPIP());
+		Log.printf("WiFi SoftAP: IP address: ");
+		Log.println(WiFi.softAPIP());
 
 		/* Set default values for NVRAM */
 		if (checkNVRAMIsValidData() == false) {
@@ -141,10 +145,10 @@ void setup() {
 		}
 		WiFi.mode(WIFI_OFF);
 		nrf905->setModePowerDown();
-		Serial.printf("WiFi SoftAP: switched off due to inactivity.\n");
+		Log.printf("WiFi SoftAP: switched off due to inactivity.\n");
 		if (configured == true) {
 			/* The WiFi network was temporarily unavailable (e.g. router still booting after a power cut): try again */
-			Serial.printf("WiFi: restarting to reconnect to %s\n", config.wifi_ssid);
+			Log.printf("WiFi: restarting to reconnect to %s\n", config.wifi_ssid);
 			board->reset();
 		}
 //		esp_sleep_pd_config(ESP_PD_DOMAIN_RTC_PERIPH, ESP_PD_OPTION_OFF);
@@ -156,46 +160,46 @@ void setup() {
 
 	board->setOnBoardLED(false);	// Turn off on-board LED to signal WiFi client-mode
 	WiFi.setAutoReconnect(true);
-	Serial.println("WiFi: IP address: " + WiFi.localIP().toString());
+	Log.println("WiFi: IP address: " + WiFi.localIP().toString());
 #if NRF905API_IPV6 == 1
-	Serial.printf("WiFi: IP6 address: ");
+	Log.printf("WiFi: IP6 address: ");
 	if (board->enable_IPv6() == true)
-		Serial.println(board->get_localIPv6());
+		Log.println(board->get_localIPv6());
 	else
-		Serial.printf("n/a\n");
+		Log.printf("n/a\n");
 #endif
 
 #if NRF905API_MDNS == 1
-	Serial.printf("mDNS: ");
+	Log.printf("mDNS: ");
 	if (MDNS.begin(config.wifi_hostname)) {
 #if NRF905API_HTTPS == 1
 		MDNS.addService("https", "tcp", DEFAULT_HTTPS_PORT);
 #else
 		MDNS.addService("http", "tcp", DEFAULT_HTTP_PORT);
 #endif
-		Serial.printf("started\n");
+		Log.printf("started\n");
 	} else {
-		Serial.printf("failed\n");
+		Log.printf("failed\n");
 	}
 #endif
 
 #if NRF905API_NTP == 1
-	Serial.printf("NTP client: ");
+	Log.printf("NTP client: ");
 	timeClient.begin();
 	timeClient.setPoolServerName(config.ntp_server);
 	timeClient.setTimeOffset(config.ntp_offset);
 	timeClient.setUpdateInterval(config.ntp_interval);
 	timeClient.forceUpdate();
-	Serial.printf("started\n");
+	Log.printf("started\n");
 #endif
 
 #if NRF905API_OTA == 1
-	Serial.printf("ota: ");
+	Log.printf("ota: ");
 	ArduinoOTA.setPort(config.ota_port);
 	ArduinoOTA.setHostname(config.wifi_hostname);
 	ArduinoOTA.setPasswordHash(config.ota_password);
 	ArduinoOTA.begin();
-	Serial.printf("started\n");
+	Log.printf("started\n");
 #endif
 
 #if NRF905API_HTTPS == 1
@@ -205,7 +209,7 @@ void setup() {
 #endif
 
 	// Start the HTTP server
-	Serial.printf("http: ");
+	Log.printf("http: ");
 	server.onNotFound(json_sendNotFound);
 	htmlAddHandlers();
 	htmlConfigWizardAddHandlers();
@@ -216,10 +220,10 @@ void setup() {
 	apitest_AddHandlers();
 	iconsAddHandlers();
 	server.begin();
-	Serial.printf("started\n");
+	Log.printf("started\n");
 
 #if NRF905API_SSDP == 1
-	Serial.printf("SSDP: ");
+	Log.printf("SSDP: ");
 
 	server.on(SSDP_DESCRIPTION_URL,			HTTP_GET, []() {SSDP.schema(server.client());	});
 
@@ -238,16 +242,16 @@ void setup() {
 	SSDP.setSerialNumber(String(board->get_cpu_id(), HEX));
 	SSDP.setURL(HTML_CONFIG_URL);
 	SSDP.begin();
-	Serial.printf("started\n");
+	Log.printf("started\n");
 #endif
 
 	rxnum = 0;
 	rx_buffer_overflow = false;
-	Serial.printf("nRF905: switching to receive mode\n");
-	Serial.printf("mode=%i", nrf905->getMode());
+	Log.printf("nRF905: switching to receive mode\n");
+	Log.printf("mode=%i", nrf905->getMode());
 	nrf905->setModeReceive();
-	Serial.printf("mode=%i", nrf905->getMode());
-	Serial.printf("Setup done\n");
+	Log.printf("mode=%i", nrf905->getMode());
+	Log.printf("Setup done\n");
 }
 
 
@@ -268,10 +272,16 @@ void loop() {
 		wifiDisconnectedSince = 0;
 	} else if (wifiDisconnectedSince == 0) {
 		wifiDisconnectedSince = millis();
-		Serial.printf("WiFi: connection lost\n");
+		Log.printf("WiFi: connection lost\n");
 	} else if ((millis() - wifiDisconnectedSince) > MAX_WIFI_DISCONNECTED_TIME) {
-		Serial.printf("WiFi: connection lost for too long, restarting\n");
+		Log.printf("WiFi: connection lost for too long, restarting\n");
 		board->reset();
+	}
+
+	/* Log memory use now and then, to spot leaks */
+	if ((millis() - lastHeapLog) > LOG_HEAP_INTERVAL) {
+		lastHeapLog = millis();
+		Log.printf("Memory: free=%u largest block=%u\n", board->getFreeHeap(), board->getHeapMaxFreeBlockSize());
 	}
 
 	/* Handle mDNS */
@@ -310,11 +320,11 @@ void serviceRx(void) {
 
 	if (rxnum < rxbuffersize) {
 		nrf905->readRxPayload(rxbuffer[rxnum++]);
-		Serial.printf("Data received\n");
+		Log.printf("Data received\n");
 	} else {
 		nrf905->readRxPayload(rxbuffer_overflow);	// Read anyway so the nRF905 can receive the next frame
 		if (rx_buffer_overflow == false)
-			Serial.printf("Data received - not stored due to buffer overflow!\n");
+			Log.printf("Data received - not stored due to buffer overflow!\n");
 		rx_buffer_overflow = true;
 	}
 }

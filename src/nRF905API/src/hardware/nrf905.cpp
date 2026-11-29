@@ -4,6 +4,7 @@
 */
 
 #include <cstdint>		// uint8_t, uint16_t, uint32_t
+#include "../../log.h"						// Log.*
 #include "nrf905.h"
 #include "../../board.h"	// Board * board
 
@@ -344,7 +345,7 @@ void nRF905::setMode(const uint8_t mode) {
 			break;
 
 		default :
-			Serial.printf("nRF905::setMode called with invalid value %02X. Please report this to the developer\n", mode);
+			Log.printf("nRF905::setMode called with invalid value %02X. Please report this to the developer\n", mode);
 			break;
 	}
 }
@@ -498,10 +499,10 @@ void nRF905::readConfigRegisters(void) {
 	board->SPITransfern(this->_config_registers.buffer, sizeof(this->_config_registers.buffer));
 	this->_status = this->_config_registers.command;
 
-	Serial.printf("readConfigRegisters ");
+	Log.printf("readConfigRegisters ");
 	for (size_t i = 0; i < sizeof(this->_config_registers.buffer); i++)
-		Serial.printf("%02X:", this->_config_registers.buffer[i]);
-	Serial.printf("\n");
+		Log.printf("%02X:", this->_config_registers.buffer[i]);
+	Log.printf("\n");
 	this->setMode(mode);
 }
 
@@ -509,10 +510,10 @@ bool nRF905::writeConfigRegisters(void) {
 	uint8_t mode;
 
 	mode = this->getMode();
-	Serial.printf("writeConfigRegisters ");
+	Log.printf("writeConfigRegisters ");
 	for (size_t i = 0; i < sizeof(this->_config_registers.buffer); i++)
-		Serial.printf("%02X:", this->_config_registers.buffer[i]);
-	Serial.printf("\n");
+		Log.printf("%02X:", this->_config_registers.buffer[i]);
+	Log.printf("\n");
 
 	this->setModeIdle();
 	this->_config_registers.command = NRF905_COMMAND_W_CONFIG;
@@ -638,7 +639,7 @@ bool nRF905::startTx(const uint32_t retransmit, const uint8_t mode) {
 #if PIN_CD != -1
 	if (board->readPin(PIN_CD) == LOW) {
 #endif
-		Serial.printf("Starting transmission");
+		Log.printf("Starting transmission");
 		startTime = millis();
 		this->setModeTransmit();
 		while (((millis() - startTime) < MAX_TRANSMIT_TIME) && (done == false)) {	// Wait until the complete packet is transmitted.
@@ -653,9 +654,9 @@ bool nRF905::startTx(const uint32_t retransmit, const uint8_t mode) {
 
 	this->setMode(mode);				/* Stop transmission by setting nRF905 mode */
 	if (done == true)
-		Serial.printf(" - done.\n");
+		Log.printf(" - done.\n");
 	else
-		Serial.printf(" - timed out.\n");
+		Log.printf(" - timed out.\n");
 
 	return done;
 }

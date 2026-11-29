@@ -1,4 +1,5 @@
 #include "fan.h"						// network_link_id
+#include "log.h"						// Log.*
 #include "nvram.h"
 #include "nRF905API.h"						// config
 #include "src/hardware/nrf905.h"				// NRF905_MAX_FRAMESIZE, nrf905->*
@@ -21,13 +22,13 @@ bool readNVRAM(void) {
 			nrf905->writeTxPayload(config.nrf905_tx_payload);
 			nrf905->setTxAddress(config.nrf905_tx_address);
 			nrf905->writeTxAddress();
-			Serial.printf("nvram: read ok\n");		// TODO remove this
+			Log.printf("nvram: read ok\n");		// TODO remove this
 			return true;
 		} else {
-			Serial.printf("nvram: read data version 0x%04X is incompatible with 0x%04X\n", config.version, NVRAM_VERSION); // TODO update nvram data on firmware update
+			Log.printf("nvram: read data version 0x%04X is incompatible with 0x%04X\n", config.version, NVRAM_VERSION); // TODO update nvram data on firmware update
 		}
 	} else {
-		Serial.printf("nvram: read invalid signature\n");	// TODO remove this
+		Log.printf("nvram: read invalid signature\n");	// TODO remove this
 	}
 	return false;
 }
@@ -46,43 +47,43 @@ void writeNVRAM(void) {
 	board->CommitNVRAM();
 //	dumpNVRAM();
 
-	Serial.printf("nvram: write ok\n");	// TODO remove this
+	Log.printf("nvram: write ok\n");	// TODO remove this
 }
 
 void dumpNVRAM(void) {
 	size_t	i;
 
-	Serial.printf("signature=%04X\n", config.signature);
-	Serial.printf("version=%04X\n", config.version);
-	Serial.printf("language=%c%c\n", config.language[0], config.language[1]);
-	Serial.printf("hostname=%s\n", config.wifi_hostname);
-	Serial.printf("ssid=%s\n", config.wifi_ssid);
-	Serial.printf("password=%s\n", config.wifi_password);
-	Serial.printf("ntp_server=%s\n", config.ntp_server);
-	Serial.printf("ntp_offset=%i\n", config.ntp_offset);
-	Serial.printf("ntp_interval=%i\n", config.ntp_interval);
-	Serial.printf("http_username=%s\n", config.http_username);
-	Serial.printf("http_password=%s\n", config.http_password);
-	Serial.printf("ota_port=%i\n", config.ota_port);
-	Serial.printf("ota_password=%s\n", config.ota_password);
-	Serial.printf("nrf905_registers=");
+	Log.printf("signature=%04X\n", config.signature);
+	Log.printf("version=%04X\n", config.version);
+	Log.printf("language=%c%c\n", config.language[0], config.language[1]);
+	Log.printf("hostname=%s\n", config.wifi_hostname);
+	Log.printf("ssid=%s\n", config.wifi_ssid);
+	Log.printf("password=%s\n", config.wifi_password);
+	Log.printf("ntp_server=%s\n", config.ntp_server);
+	Log.printf("ntp_offset=%i\n", config.ntp_offset);
+	Log.printf("ntp_interval=%i\n", config.ntp_interval);
+	Log.printf("http_username=%s\n", config.http_username);
+	Log.printf("http_password=%s\n", config.http_password);
+	Log.printf("ota_port=%i\n", config.ota_port);
+	Log.printf("ota_password=%s\n", config.ota_password);
+	Log.printf("nrf905_registers=");
 	for (i = 0; i < sizeof(config.nrf905_registers); i++)
-		Serial.printf("%02X:", config.nrf905_registers[i]);
-	Serial.printf("\n");
-	Serial.printf("nrf905_tx_payload=");
+		Log.printf("%02X:", config.nrf905_registers[i]);
+	Log.printf("\n");
+	Log.printf("nrf905_tx_payload=");
 	for (i = 0; i < sizeof(config.nrf905_tx_payload); i++)
-		Serial.printf("%02X:", config.nrf905_tx_payload[i]);
-	Serial.printf("\n");
-	Serial.printf("nrf905_tx_address=%08X\n", config.nrf905_tx_address);
-	Serial.printf("fan_network_id=%08X\n", config.fan_network_id);
-	Serial.printf("fan_my_device_type=%02X\n", config.fan_my_device_type);
-	Serial.printf("fan_my_device_id=%02X\n", config.fan_my_device_id);
-	Serial.printf("fan_main_unit_type=%02X\n", config.fan_main_unit_type);
-	Serial.printf("fan_main_unit_id=%02X\n", config.fan_main_unit_id);
-	Serial.printf("EEPROM=");
+		Log.printf("%02X:", config.nrf905_tx_payload[i]);
+	Log.printf("\n");
+	Log.printf("nrf905_tx_address=%08X\n", config.nrf905_tx_address);
+	Log.printf("fan_network_id=%08X\n", config.fan_network_id);
+	Log.printf("fan_my_device_type=%02X\n", config.fan_my_device_type);
+	Log.printf("fan_my_device_id=%02X\n", config.fan_my_device_id);
+	Log.printf("fan_main_unit_type=%02X\n", config.fan_main_unit_type);
+	Log.printf("fan_main_unit_id=%02X\n", config.fan_main_unit_id);
+	Log.printf("EEPROM=");
 	for (i = 0; i < NVRAM_SIZE; i++)
-		Serial.printf("%02X:", EEPROM.read(i));
-	Serial.printf("\n");
+		Log.printf("%02X:", EEPROM.read(i));
+	Log.printf("\n");
 }
 
 void loadNVRAMDefaults(void) {
@@ -107,7 +108,7 @@ void loadNVRAMDefaults(void) {
 	config.fan_main_unit_type = 0x00;
 	config.fan_main_unit_id = 0x00;
 
-	Serial.printf("nvram: load defaults ok\n");	// TODO remove this
+	Log.printf("nvram: load defaults ok\n");	// TODO remove this
 }
 
 void clearNVRAM(void) {
@@ -117,7 +118,7 @@ void clearNVRAM(void) {
 	board->WriteNVRAM((uint8_t *) &config, 0, sizeof(config));
 	board->CommitNVRAM();
 
-	Serial.printf("nvram: clear ok\n");	// TODO remove this
+	Log.printf("nvram: clear ok\n");	// TODO remove this
 }
 
 bool checkNVRAMIsValidData(void) {

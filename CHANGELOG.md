@@ -9,6 +9,8 @@ v1.1.0
 * New look for the setup pages
 * mDNS is enabled: the device is reachable as <hostname>.local
 * Static files are cached by the browser
+* Added device log page at /logs/ and endpoint /api/v1/log.json, including the log from before the last restart
+* Memory use is logged every 10 minutes
 
 v1.0.0
 * The device will create a WiFi access point when no WiFi is configured, or when it can't connect to the configured WiFi network

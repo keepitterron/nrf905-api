@@ -1,4 +1,5 @@
 #include "../../fan.h"						// Fan class, FAN_FREQUENCY_ZEHNDER, FAN_FREQUENCY_BUVA
+#include "../../log.h"						// Log.*
 #include "../../utils.h"					// isHex()
 #include "../html/html.h"					// HTTP_CODE_*
 #include "json_api.h"						// json_sendReply(), HTTP_JSON_RESPONSE
@@ -190,7 +191,7 @@ void apiv2_discover(void) {
 
 		default :
 			json_sendHeader(HTTP_CODE_OK, MSG_API_ERROR, "Unknown error.");
-			Serial.println("Unknown result from fanDiscover. This should not happen. Please contact the developer.");
+			Log.println("Unknown result from fanDiscover. This should not happen. Please contact the developer.");
 			break;
 	}
 	server.sendContent(",\"my_device_type\":\"" + String(device_type, HEX) + "\",");
@@ -232,12 +233,12 @@ void apiv2_setVoltage(void) {
 	switch (result) {
 		case FAN_RESULT_SUCCESS :
 			json_sendHeader(HTTP_CODE_OK, MSG_API_OK, "");
-			Serial.printf("setVoltage: ok\n");
+			Log.printf("setVoltage: ok\n");
 			break;
 
 		default :
 			json_sendHeader(HTTP_CODE_OK, MSG_API_NO_REPLY, "Command sent but no acknowledge was received");
-			Serial.printf("setVoltage: returned %i\n", result);
+			Log.printf("setVoltage: returned %i\n", result);
 			break;
 	}
 
@@ -287,12 +288,12 @@ void apiv2_setSpeed(void) {
 	switch (result) {
 		case FAN_RESULT_SUCCESS :
 			json_sendHeader(HTTP_CODE_OK, MSG_API_OK, "");
-			Serial.printf("Debug: setspeed ok\n");
+			Log.printf("Debug: setspeed ok\n");
 			break;
 
 		default :
 			json_sendHeader(HTTP_CODE_OK, MSG_API_NO_REPLY, "Command sent but no acknowledge was received");
-			Serial.printf("Debug: setspeed returned %i\n", result);
+			Log.printf("Debug: setspeed returned %i\n", result);
 			break;
 	}
 
@@ -331,7 +332,7 @@ void apiv2_status(void) {
 	result = fan->queryDevice(device_id, &speed, &voltage, &flags);
 	switch (result) {
 		case FAN_RESULT_SUCCESS : {
-			Serial.printf("status: ok\n");
+			Log.printf("status: ok\n");
 			json_sendHeader(HTTP_CODE_OK, MSG_API_OK, "");
 			server.sendContent(",\"devices\":{");
 			uint8ToString(device_id, tempstr);
@@ -372,7 +373,7 @@ void apiv2_status(void) {
 		}
 
 		default :
-			Serial.printf("status: returned %i\n", result);
+			Log.printf("status: returned %i\n", result);
 			json_sendHeader(HTTP_CODE_OK, MSG_API_NO_REPLY, "Command sent but no acknowledge was received");
 			break;
 	}
