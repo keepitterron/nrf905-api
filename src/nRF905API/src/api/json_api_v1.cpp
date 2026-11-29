@@ -283,7 +283,7 @@ void apiv1_send() {
 		json_sendHeader(HTTP_CODE_OK, MSG_API_OK, "");
 		do {
 			rxnum_before = rxnum;
-			delay(timeout);
+			waitForRx(timeout);
 		} while (rxnum_before != rxnum);	// Wait so we can receive all the data
 	} else {
 		json_sendHeader(HTTP_CODE_OK, MSG_API_ERROR, MSG_API_NETWORK_BLOCKED);

@@ -115,9 +115,6 @@ class nRF905 {
 		bool		startTx(const uint32_t retransmit, const uint8_t mode);
 		static void	startRxISR(void);
 		static void	startTxISR(void);
-#ifdef PIN_CD
-		static void	carrierDetectISR(void);
-#endif
 
 				/* Variable declarations */
 		static volatile bool 		tx_frame_done;
@@ -164,9 +161,6 @@ class nRF905 {
 extern nRF905 * nrf905;
 
 void txISR(void);
-#ifdef PIN_CD
-void cdISR(void);
-#endif
 
 
 #endif

@@ -43,6 +43,7 @@ uint8_t	txbuffer[NRF905_MAX_FRAMESIZE] = {0},
 		rxbuffer_overflow[NRF905_MAX_FRAMESIZE] = {0},
 		rxbuffer[rxbuffersize][NRF905_MAX_FRAMESIZE] = {0};
 unsigned long	startTime;
+unsigned long	wifiDisconnectedSince = 0;
 
 
 
@@ -52,6 +53,7 @@ unsigned long	startTime;
 
 void setup() {
 	uint8_t	wifi_connect_retries;
+	bool		configured;
 	
 	delay(2000);			// Delay so the serial monitor can start up TODO remove in final release
 
@@ -77,7 +79,8 @@ void setup() {
 	WiFi.mode(WIFI_OFF);
 	WiFi.softAPdisconnect(true);
 
-	if (readNVRAM() == true) {
+	configured = readNVRAM();
+	if (configured == true) {
 		// Connect to WiFi network
 		WiFi.mode(WIFI_STA);
 		WiFi.begin(config.wifi_ssid, config.wifi_password);
@@ -138,7 +141,12 @@ void setup() {
 		}
 		WiFi.mode(WIFI_OFF);
 		nrf905->setModePowerDown();
-		Serial.printf("WiFi SoftAP: switched off due to inactivity.");
+		Serial.printf("WiFi SoftAP: switched off due to inactivity.\n");
+		if (configured == true) {
+			/* The WiFi network was temporarily unavailable (e.g. router still booting after a power cut): try again */
+			Serial.printf("WiFi: restarting to reconnect to %s\n", config.wifi_ssid);
+			board->reset();
+		}
 //		esp_sleep_pd_config(ESP_PD_DOMAIN_RTC_PERIPH, ESP_PD_OPTION_OFF);
 //		while(1)
 //			esp_deep_sleep(5000000);
@@ -147,6 +155,7 @@ void setup() {
 	}
 
 	board->setOnBoardLED(false);	// Turn off on-board LED to signal WiFi client-mode
+	WiFi.setAutoReconnect(true);
 	Serial.println("WiFi: IP address: " + WiFi.localIP().toString());
 #if NRF905API_IPV6 == 1
 	Serial.printf("WiFi: IP6 address: ");
@@ -248,8 +257,22 @@ void setup() {
 */
 
 void loop() {
+	/* Read any frame received by the nRF905 */
+	serviceRx();
+
 	/* Handle incoming HTTP(S) requests */
 	server.handleClient();
+
+	/* Restart if the WiFi connection doesn't come back by itself */
+	if (WiFi.status() == WL_CONNECTED) {
+		wifiDisconnectedSince = 0;
+	} else if (wifiDisconnectedSince == 0) {
+		wifiDisconnectedSince = millis();
+		Serial.printf("WiFi: connection lost\n");
+	} else if ((millis() - wifiDisconnectedSince) > MAX_WIFI_DISCONNECTED_TIME) {
+		Serial.printf("WiFi: connection lost for too long, restarting\n");
+		board->reset();
+	}
 
 	/* Handle mDNS */
 #if NRF905API_MDNS == 1
@@ -270,21 +293,44 @@ void loop() {
 	nrf905->update();
 }
 
-//void ICACHE_RAM_ATTR rxISR(void) {			// TODO move this to nrf905 Class
-void IRAM_ATTR rxISR(void) {
+/*
+    Read a received frame from the nRF905, if one is waiting.
+    The nRF905 keeps DR high until its payload has been read, so polling DR doesn't lose frames.
+    This runs from the main loop instead of an interrupt: SPI and Serial calls inside an interrupt
+    routine crash the ESP after a few hours (watchdog / exception).
+*/
+void serviceRx(void) {
+	if ((nrf905->getMode() != Receive) || (board->readPin(PIN_DR) != HIGH))
+		return;
+
 #if PIN_CD == -1
-//	cdISR();
-	board->setOnBoardLED(true);			// Turn on on-board LED to signal Carrier Detect
+	board->setOnBoardLED(true);			// Turn on on-board LED to signal received data
 	nrf905->startCDLED = millis();			// Set timer
 #endif
 
-	if (rx_buffer_overflow == false) {
-		Serial.printf("Data received\n");
+	if (rxnum < rxbuffersize) {
 		nrf905->readRxPayload(rxbuffer[rxnum++]);
-		rx_buffer_overflow = (rxnum == rxbuffersize);
+		Serial.printf("Data received\n");
 	} else {
-		nrf905->readRxPayload(rxbuffer_overflow);
-		Serial.printf("Data received - not stored due to buffer overflow!\n");
+		nrf905->readRxPayload(rxbuffer_overflow);	// Read anyway so the nRF905 can receive the next frame
+		if (rx_buffer_overflow == false)
+			Serial.printf("Data received - not stored due to buffer overflow!\n");
+		rx_buffer_overflow = true;
 	}
 }
 
+/* Wait for the given number of milliseconds while reading received frames */
+void waitForRx(const unsigned long ms) {
+	unsigned long	start = millis();
+
+	do {
+		serviceRx();
+		delay(1);
+	} while ((millis() - start) < ms);
+}
+
+/* Discard all buffered frames */
+void clearRx(void) {
+	rxnum = 0;
+	rx_buffer_overflow = false;
+}

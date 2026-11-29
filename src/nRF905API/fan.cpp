@@ -50,7 +50,7 @@ size_t Fan::discover(const uint8_t device_id, const uint32_t timeout) {
 	nrf905->encodeConfigRegisters();
 	nrf905->writeConfigRegisters();
 
-	rxnum = 0;						// TODO: display warning in case there's still unprocessed rxdata
+	clearRx();						// Discard frames received before this command
 	result = FAN_ERROR_NOT_FOUND;
 	nrf905->writeTxPayload(payload);
 	if (this->transmitData(FAN_TX_RETRIES) == FAN_RESULT_SUCCESS) {
@@ -100,7 +100,7 @@ size_t Fan::discover(const uint8_t device_id, const uint32_t timeout) {
 		for (int t=0; t < 16; t++) {
 			Serial.printf("%02X:", payload[t]);
 		}
-		rxnum = 0;						// TODO: display warning in case there's still unprocessed rxdata
+		clearRx();						// Discard frames received before this command
 		result = FAN_REPLY_TIMEOUT;
 		if (this->transmitData(FAN_TX_RETRIES) == FAN_RESULT_SUCCESS) {
 			config.fan_main_unit_type = tx_type;
@@ -115,7 +115,7 @@ size_t Fan::discover(const uint8_t device_id, const uint32_t timeout) {
 				switch (frametype) {
 					case FAN_FRAME_0B :	// Main unit link was succesful (acknowledge)
 					case FAN_FRAME_04 :	// Main unit link was succesful (acknowledge) BETA TESTING for ComfoAir E300 RF
-						if ((rx_type = device_type) && (rx_id == device_id) && (tx_type == config.fan_main_unit_type) && (tx_id == config.fan_main_unit_id)) {
+						if ((rx_type == device_type) && (rx_id == device_id) && (tx_type == config.fan_main_unit_type) && (tx_id == config.fan_main_unit_id)) {
 							if (result != FAN_RESULT_SUCCESS) {
 								Serial.println("Debug: Link successful to unit with ID 0x"+(String(tx_id, HEX))+" on network 0x"+(String(network_id, HEX)));
 								result = FAN_RESULT_SUCCESS;
@@ -198,6 +198,7 @@ size_t Fan::setSpeed(const uint8_t speed, const uint8_t timer) {
 	}
 
 	/* Transmit the payload */
+	clearRx();								// Discard frames received before this command
 	result = FAN_ERROR_NO_ACKNOWLEDGE;
 	nrf905->writeTxPayload(payload);
 	if (this->transmitData(FAN_TX_RETRIES) == FAN_RESULT_SUCCESS) {
@@ -216,7 +217,7 @@ size_t Fan::setSpeed(const uint8_t speed, const uint8_t timer) {
 					break;
 
 				case FAN_TYPE_FAN_SETTINGS :			// Reply / info request???
-					if ((result != FAN_RESULT_SUCCESS) && (rx_type = config.fan_my_device_type) && (rx_id == config.fan_my_device_id)) {
+					if ((result != FAN_RESULT_SUCCESS) && (rx_type == config.fan_my_device_type) && (rx_id == config.fan_my_device_id)) {
 						Serial.println((String)"Debug: sending reply to 0x07");
 						payload[0x05] = FAN_FRAME_SETSPEED_REPLY;	// Reply to 0x07
 						payload[0x06] = 0x03;				// 3 parameters
@@ -250,6 +251,7 @@ size_t Fan::setVoltage(const uint8_t voltage) {
 			result;
 
 	/* Transmit the payload */
+	clearRx();								// Discard frames received before this command
 	result = FAN_ERROR_NO_ACKNOWLEDGE;
 	nrf905->writeTxPayload(payload);
 	if (this->transmitData(FAN_TX_RETRIES) == FAN_RESULT_SUCCESS) {
@@ -261,11 +263,10 @@ size_t Fan::setVoltage(const uint8_t voltage) {
 			switch (frametype) {
 				case FAN_FRAME_SETVOLTAGE :		// 0x01: Retransmit of command by main unit (mesh networking)
 //					Serial.println((String)"Debug: received 0x01");
-					result = FAN_ERROR_NO_REPLY;
 					break;
 
 				case FAN_TYPE_FAN_SETTINGS :			// 0x07: Reply / info request??? TODO replace 0xFF with correct value
-					if ((result != FAN_RESULT_SUCCESS) && (rx_type = config.fan_my_device_type) && (rx_id == config.fan_my_device_id)) {
+					if ((result != FAN_RESULT_SUCCESS) && (rx_type == config.fan_my_device_type) && (rx_id == config.fan_my_device_id)) {
 						Serial.println((String)"Debug: sending reply to 0x07");
 						payload[0x05] = FAN_FRAME_SETVOLTAGE_REPLY;	// Reply to 0x07
 						payload[0x06] = 0x03;				// 3 parameters
@@ -303,6 +304,7 @@ size_t Fan::queryDevice(const uint8_t id, uint8_t *speed, uint8_t *voltage, uint
 			result;
 
 	/* Transmit the payload */
+	clearRx();								// Discard frames received before this command
 	result = FAN_ERROR_NO_ACKNOWLEDGE;
 	nrf905->writeTxPayload(payload);
 	if (this->transmitData(FAN_TX_RETRIES) == FAN_RESULT_SUCCESS) {
@@ -313,7 +315,7 @@ size_t Fan::queryDevice(const uint8_t id, uint8_t *speed, uint8_t *voltage, uint
 			frametype = rxbuffer[i][0x05];		// TODO: use a struct for rxbuffer, and do something like rxbuffer.frametype ?
 			switch (frametype) {
 				case FAN_TYPE_FAN_SETTINGS :			// 0x07: Reply / info request??? TODO replace 0xFF with correct value
-					if ((result != FAN_RESULT_SUCCESS) && (rx_type = config.fan_my_device_type) && (rx_id == config.fan_my_device_id)) {
+					if ((result != FAN_RESULT_SUCCESS) && (rx_type == config.fan_my_device_type) && (rx_id == config.fan_my_device_id) && (tx_id == id)) {
 						*speed = rxbuffer[i][0x07];
 						*voltage = rxbuffer[i][0x08];
 						*timer = rxbuffer[i][0x09];
@@ -322,9 +324,8 @@ size_t Fan::queryDevice(const uint8_t id, uint8_t *speed, uint8_t *voltage, uint
 					}
 					break;
 
+				case FAN_TYPE_QUERY_NETWORK :		// 0x0D: Retransmit of our query by main unit (mesh networking)
 				case FAN_TYPE_QUERY_DEVICE :		// 0x10: Retransmit of command by main unit (mesh networking)
-//					Serial.println((String)"Debug: received 0x10");
-					result = FAN_ERROR_NO_REPLY;
 					break;
 
 				default :
@@ -439,7 +440,7 @@ size_t Fan::transmitData(size_t retries) {
 			result = FAN_ERROR_NO_REPLY;
 			do {
 				rxnum_inbetween = rxnum;
-				delay(FAN_REPLY_TIMEOUT);
+				waitForRx(FAN_REPLY_TIMEOUT);
 			} while (rxnum_inbetween != rxnum);	// Wait so we can receive all the data
 
 			if (rxnum != rxnum_before) {

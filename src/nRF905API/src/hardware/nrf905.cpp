@@ -6,7 +6,6 @@
 #include <cstdint>		// uint8_t, uint16_t, uint32_t
 #include "nrf905.h"
 #include "../../board.h"	// Board * board
-#include "../../nRF905API.h"	// rxISR()
 
 #define NRF905_AFTER_WRITE_DELAY 100			// TODO Not sure if this is nessecary, but just as a precaution
 
@@ -55,11 +54,6 @@ bool nRF905::init(const uint32_t xtal_frequency, const uint32_t clk_out_frequenc
 	this->encodeConfigRegisters();
 	this->writeConfigRegisters();
 
-#if PIN_CD != -1						// Only connect onboard LED to Carrier Detect when it's actually connected (on the ESP8266 boards it's not connected)
-	detachInterrupt(PIN_CD);
-//	board->attachInterrupt(PIN_CD, carrierDetectISR, RISING);
-	attachInterrupt(PIN_CD, carrierDetectISR, HIGH);
-#endif
 	this->startCDLED = 0;
 
 	return this->testSPI();
@@ -91,6 +85,12 @@ bool nRF905::testSPI(void) {
 }
 
 void nRF905::update(void) {
+#if PIN_CD != -1						// Carrier Detect is only connected on ESP32 boards
+	if (board->readPin(this->_cd) == HIGH) {
+		board->setOnBoardLED(true);		// Turn on on-board LED to signal Carrier Detect
+		this->startCDLED = millis();
+	}
+#endif
 	if ((this->startCDLED != 0) && ((millis() - this->startCDLED) > CARRIERDETECT_LED_DELAY)) {
 		board->setOnBoardLED(false);	// Turn off on-board LED
 		this->startCDLED = 0;
@@ -375,9 +375,7 @@ void nRF905::setModeReceive(void) {
 		board->writePin(this->_pwr, HIGH);
 		board->writePin(this->_ce, HIGH);
 		board->writePin(this->_txen, LOW);
-		this->_mode = Receive;
-//		board->attachInterrupt(PIN_DR, rxISR, RISING);					// TODO call the attachInterrupt via the board-> class instead of a direct call
-		attachInterrupt(PIN_DR, rxISR, RISING);
+		this->_mode = Receive;			// Received frames are read by polling DR from serviceRx()
 	}
 }
 
@@ -647,6 +645,7 @@ bool nRF905::startTx(const uint32_t retransmit, const uint8_t mode) {
 			if (tx_retransmit_count == 0) {
 				done = true;
 			}
+			yield();
 		}
 #if PIN_CD != -1
 	}
@@ -662,23 +661,12 @@ bool nRF905::startTx(const uint32_t retransmit, const uint8_t mode) {
 }
 
 void IRAM_ATTR nRF905::startTxISR(void) {
-	Serial.printf(" %i", tx_retransmit_count);
-	tx_retransmit_count--;
+	if (tx_retransmit_count != 0)
+		tx_retransmit_count--;
 }
 
 void IRAM_ATTR txISR(void) {
 	nrf905->startTxISR();
 }
 
-#if PIN_CD != -1
-//void ICACHE_RAM_ATTR carrierDetectISR(void) {
-void IRAM_ATTR nRF905::carrierDetectISR(void) {
-	board->setOnBoardLED(true);	// Turn on on-board LED to signal Carrier Detect
-	startCDLED = millis();
-}
-
-void IRAM_ATTR cdISR(void) {
-	nrf905->carrierDetectISR();
-}
-#endif
 
