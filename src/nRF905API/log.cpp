@@ -4,7 +4,7 @@
 #include <esp_attr.h>					// RTC_NOINIT_ATTR
 #include <time.h>					// time(), localtime_r(), strftime()
 
-#define LOG_MAGIC	0x4C4F4731				// "LOG1": marks the persistent buffer as valid
+#define LOG_MAGIC	0x4C4F4732				// "LOG2": marks the persistent buffer as valid (change when LogBuffer changes)
 
 typedef struct {
 	uint32_t	magic;

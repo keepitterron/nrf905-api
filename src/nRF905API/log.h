@@ -9,8 +9,8 @@
 
 #include <Arduino.h>
 
-#define LOG_BUFFER_SIZE		4096				// Bytes of log kept in memory
-#define LOG_HEAP_INTERVAL	600000				// Log memory usage every 10 minutes
+#define LOG_BUFFER_SIZE		7168				// Bytes of log kept in memory (fills most of the 8 KB RTC slow memory)
+#define LOG_HEAP_INTERVAL	1800000				// Log memory usage every 30 minutes
 #define LOG_VALID_TIME		1700000000			// Clock is set once it's past November 2023
 
 class Logger : public Print {

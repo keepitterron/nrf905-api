@@ -499,10 +499,6 @@ void nRF905::readConfigRegisters(void) {
 	board->SPITransfern(this->_config_registers.buffer, sizeof(this->_config_registers.buffer));
 	this->_status = this->_config_registers.command;
 
-	Log.printf("readConfigRegisters ");
-	for (size_t i = 0; i < sizeof(this->_config_registers.buffer); i++)
-		Log.printf("%02X:", this->_config_registers.buffer[i]);
-	Log.printf("\n");
 	this->setMode(mode);
 }
 
@@ -510,10 +506,6 @@ bool nRF905::writeConfigRegisters(void) {
 	uint8_t mode;
 
 	mode = this->getMode();
-	Log.printf("writeConfigRegisters ");
-	for (size_t i = 0; i < sizeof(this->_config_registers.buffer); i++)
-		Log.printf("%02X:", this->_config_registers.buffer[i]);
-	Log.printf("\n");
 
 	this->setModeIdle();
 	this->_config_registers.command = NRF905_COMMAND_W_CONFIG;
@@ -639,7 +631,6 @@ bool nRF905::startTx(const uint32_t retransmit, const uint8_t mode) {
 #if PIN_CD != -1
 	if (board->readPin(PIN_CD) == LOW) {
 #endif
-		Log.printf("Starting transmission");
 		startTime = millis();
 		this->setModeTransmit();
 		while (((millis() - startTime) < MAX_TRANSMIT_TIME) && (done == false)) {	// Wait until the complete packet is transmitted.
@@ -653,10 +644,8 @@ bool nRF905::startTx(const uint32_t retransmit, const uint8_t mode) {
 #endif
 
 	this->setMode(mode);				/* Stop transmission by setting nRF905 mode */
-	if (done == true)
-		Log.printf(" - done.\n");
-	else
-		Log.printf(" - timed out.\n");
+	if (done == false)
+		Log.printf("Radio: transmission timed out\n");
 
 	return done;
 }

@@ -18,9 +18,12 @@ const char firmware_title[] PROGMEM	= FIRMWARE_TITLE;
 const char firmware_version[] PROGMEM	= FIRMWARE_VERSION;
 const size_t rxbuffersize PROGMEM	= MAX_RXBUFFER_SIZE;
 
+#define RX_LOG_QUIET_TIME		300				// Log a received frame once no copy of it arrived for 300 ms
 #define MAX_WIFI_DISCONNECTED_TIME	300000				// Restart when WiFi has been disconnected for 5 minutes
 
 void serviceRx(void);
+void logRxFrame(const uint8_t *frame);
+void flushRxLog(const bool now);
 void waitForRx(const unsigned long ms);
 void clearRx(void);
 

@@ -55,7 +55,6 @@ typedef struct {
 bool readNVRAM(void);
 void writeNVRAM(void);
 void loadNVRAMDefaults(void);
-void dumpNVRAM(void);
 void clearNVRAM(void);
 bool checkNVRAMIsValidData(void);
 

@@ -6,6 +6,7 @@
 #define FAN_FRAMESIZE				16			// Each frame consists of 16 bytes
 #define FAN_TX_FRAMES				4			// Retransmit every transmitted frame 4 times
 #define FAN_TX_RETRIES				10			// Retry transmission 10 times if no reply is received
+#define FAN_STATUS_RETRIES			3			// Status queries: give up sooner, they're repeated by the next poll
 #define FAN_TTL				250			// 0xFA, default time-to-live for a frame
 #define FAN_REPLY_TIMEOUT			500			// Wait 500ms for receiving a reply when doing a network scan
 
@@ -101,10 +102,16 @@ class Fan {
 	private:
 		/* Functions */
 		size_t		transmitData(size_t retries);
+		void		loadFrame(const uint8_t *payload);
+
+		/* Variables */
+		uint8_t	_tx_frame[FAN_FRAMESIZE];		// Last frame loaded for transmission, for the log
 
 		/* Variables */
 		uint8_t	known_devices[256];
 };
+
+void fanLogFrame(const char *direction, const uint8_t *frame, size_t repeats);
 
 #endif
 

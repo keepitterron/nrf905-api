@@ -65,7 +65,7 @@ void setup() {
 	if (nrf905->init(NRF905_XTAL_FREQUENCY, NRF905_CLKOUT_FREQUENCY, false) == false)
 		Log.printf("nRF905: config failed\n");
 	else
-		Log.printf("nRF905: config ok\n");
+		Log.printf("nRF905: ok\n");
 	nrf905->setModeIdle();
 
 	// Setup EEPROM
@@ -153,29 +153,20 @@ void setup() {
 	board->setOnBoardLED(false);	// Turn off on-board LED to signal WiFi client-mode
 	WiFi.setAutoReconnect(true);
 	configTzTime(TIME_ZONE, TIME_SERVER_1, TIME_SERVER_2);	// Sync the clock in the background, for log timestamps
-	Log.println("WiFi: IP address: " + WiFi.localIP().toString());
 #if NRF905API_IPV6 == 1
-	Log.printf("WiFi: IP6 address: ");
-	if (board->enable_IPv6() == true)
-		Log.println(board->get_localIPv6());
-	else
-		Log.printf("n/a\n");
+	board->enable_IPv6();
 #endif
 
 #if NRF905API_MDNS == 1
-	Log.printf("mDNS: ");
-	if (MDNS.begin(config.wifi_hostname)) {
+	if (MDNS.begin(config.wifi_hostname))
 		MDNS.addService("http", "tcp", DEFAULT_HTTP_PORT);
-		Log.printf("started\n");
-	} else {
-		Log.printf("failed\n");
-	}
+	else
+		Log.printf("mDNS: failed to start\n");
 #endif
 
 
 #if NRF905API_OTA == 1
 	/* Firmware updates over WiFi: the Arduino IDE lists the device under Tools > Port, password = web login password */
-	Log.printf("OTA: ");
 	ArduinoOTA.setHostname(config.wifi_hostname);
 	ArduinoOTA.setPassword(config.http_password);
 	ArduinoOTA.setMdnsEnabled(false);			// mDNS is already running, announce OTA through it
@@ -186,12 +177,10 @@ void setup() {
 #if NRF905API_MDNS == 1
 	MDNS.enableArduino(3232, strlen(config.http_password) != 0);
 #endif
-	Log.printf("started\n");
 #endif
 
 
 	// Start the HTTP server
-	Log.printf("http: ");
 	server.onNotFound(json_sendNotFound);
 	htmlAddHandlers();
 	htmlConfigWizardAddHandlers();
@@ -201,16 +190,12 @@ void setup() {
 	apiv2_AddHandlers();
 	iconsAddHandlers();
 	server.begin();
-	Log.printf("started\n");
 
 
 	rxnum = 0;
 	rx_buffer_overflow = false;
-	Log.printf("nRF905: switching to receive mode\n");
-	Log.printf("mode=%i", nrf905->getMode());
 	nrf905->setModeReceive();
-	Log.printf("mode=%i", nrf905->getMode());
-	Log.printf("Setup done\n");
+	Log.printf("Ready: http://%s.local/ (%s)\n", config.wifi_hostname, WiFi.localIP().toString().c_str());
 }
 
 
@@ -222,6 +207,7 @@ void setup() {
 void loop() {
 	/* Read any frame received by the nRF905 */
 	serviceRx();
+	flushRxLog(false);
 
 	/* Handle incoming HTTP(S) requests */
 	server.handleClient();
@@ -271,13 +257,40 @@ void serviceRx(void) {
 		return;
 
 	if (rxnum < rxbuffersize) {
-		nrf905->readRxPayload(rxbuffer[rxnum++]);
-		Log.printf("Data received\n");
+		nrf905->readRxPayload(rxbuffer[rxnum]);
+		logRxFrame(rxbuffer[rxnum++]);
 	} else {
 		nrf905->readRxPayload(rxbuffer_overflow);	// Read anyway so the nRF905 can receive the next frame
+		logRxFrame(rxbuffer_overflow);
 		if (rx_buffer_overflow == false)
-			Log.printf("Data received - not stored due to buffer overflow!\n");
+			Log.printf("Receive buffer full: frames are not stored until the next API call\n");
 		rx_buffer_overflow = true;
+	}
+}
+
+/*
+    Received frames are logged one line per distinct frame: the fan repeats its frames (and relays others), so
+    identical frames in a row are counted instead of logged again. TTL (byte 4) changes on relayed copies and is ignored.
+*/
+static uint8_t		rxLogFrame[FAN_FRAMESIZE];
+static size_t		rxLogCount = 0;
+static unsigned long	rxLogLast = 0;
+
+void logRxFrame(const uint8_t *frame) {
+	if ((rxLogCount != 0) && (memcmp(rxLogFrame, frame, 4) == 0) && (memcmp(&rxLogFrame[5], &frame[5], FAN_FRAMESIZE - 5) == 0)) {
+		rxLogCount++;
+	} else {
+		flushRxLog(true);
+		memcpy(rxLogFrame, frame, FAN_FRAMESIZE);
+		rxLogCount = 1;
+	}
+	rxLogLast = millis();
+}
+
+void flushRxLog(const bool now) {
+	if ((rxLogCount != 0) && (now || ((millis() - rxLogLast) > RX_LOG_QUIET_TIME))) {
+		fanLogFrame("RX", rxLogFrame, rxLogCount);
+		rxLogCount = 0;
 	}
 }
 
@@ -287,6 +300,7 @@ void waitForRx(const unsigned long ms) {
 
 	do {
 		serviceRx();
+		flushRxLog(false);
 		delay(1);
 	} while ((millis() - start) < ms);
 }

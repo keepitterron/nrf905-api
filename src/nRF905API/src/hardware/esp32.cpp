@@ -282,15 +282,9 @@ uint8_t Board::SPITransfer(const uint8_t out) {
 	else
 		digitalWrite(this->_spi_cs, HIGH);
 
-	Log.print("SPI Tx: ");
-	serialPrintHex(&out, 1);
-
 	_spi->beginTransaction(SPISettings(this->_spi_frequency, this->_spi_bitorder, this->_spi_datamode));
 	in = _spi->transfer(out);
 	_spi->endTransaction();
-
-	Log.print("SPI Rx: ");
-	serialPrintHex(&in, 1);
 
 	if (this->_spi_cs_active == LOW)
 		digitalWrite(this->_spi_cs, HIGH);

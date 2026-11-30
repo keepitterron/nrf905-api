@@ -53,7 +53,7 @@ size_t Fan::discover(const uint8_t device_id, const uint32_t timeout) {
 
 	clearRx();						// Discard frames received before this command
 	result = FAN_ERROR_NOT_FOUND;
-	nrf905->writeTxPayload(payload);
+	this->loadFrame(payload);
 	if (this->transmitData(FAN_TX_RETRIES) == FAN_RESULT_SUCCESS) {
 		for (i = 0; i < rxnum; i++) {			// Process all received replies
 			rx_type = rxbuffer[i][0x00];
@@ -97,7 +97,7 @@ size_t Fan::discover(const uint8_t device_id, const uint32_t timeout) {
 		nrf905->writeTxAddress();
 		nrf905->encodeConfigRegisters();
 		nrf905->writeConfigRegisters();
-		nrf905->writeTxPayload(payload);
+		this->loadFrame(payload);
 		for (int t=0; t < 16; t++) {
 			Log.printf("%02X:", payload[t]);
 		}
@@ -145,7 +145,7 @@ size_t Fan::discover(const uint8_t device_id, const uint32_t timeout) {
 		payload[0x08] = 0x00;
 		payload[0x09] = 0x00;
 		payload[0x0A] = 0x00;
-		nrf905->writeTxPayload(payload);
+		this->loadFrame(payload);
 		if (this->transmitData(FAN_TX_RETRIES) == FAN_RESULT_SUCCESS) {
 			for (i = 0; i < rxnum; i++) {			// Process all received replies
 				if (rxbuffer[i][0x05] == FAN_TYPE_QUERY_NETWORK) {
@@ -187,8 +187,7 @@ size_t Fan::discover(const uint8_t device_id, const uint32_t timeout) {
 size_t Fan::setSpeed(const uint8_t speed, const uint8_t timer) {
 	uint8_t	frametype,
 			rx_type,
-			rx_id,
-			tx_id;
+			rx_id;
 	uint8_t	payload[FAN_FRAMESIZE] = {FAN_TYPE_MAIN_UNIT, 0x00, config.fan_my_device_type, config.fan_my_device_id, FAN_TTL, FAN_FRAME_SETSPEED, 0x01, speed, timer, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00};
 	size_t		i,
 			result;
@@ -201,12 +200,11 @@ size_t Fan::setSpeed(const uint8_t speed, const uint8_t timer) {
 	/* Transmit the payload */
 	clearRx();								// Discard frames received before this command
 	result = FAN_ERROR_NO_ACKNOWLEDGE;
-	nrf905->writeTxPayload(payload);
+	this->loadFrame(payload);
 	if (this->transmitData(FAN_TX_RETRIES) == FAN_RESULT_SUCCESS) {
 		for (i = 0; i < rxnum; i++) {						// Process all received replies
 			rx_type = rxbuffer[i][0x00];
 			rx_id = rxbuffer[i][0x01];
-			tx_id = rxbuffer[i][0x03];
 			frametype = rxbuffer[i][0x05];					// TODO: use a struct for rxbuffer, and do something like rxbuffer.frametype ?
 			switch (frametype) {
 				case FAN_FRAME_SETSPEED :				// Retransmit of command by main unit (mesh networking)
@@ -219,13 +217,12 @@ size_t Fan::setSpeed(const uint8_t speed, const uint8_t timer) {
 
 				case FAN_TYPE_FAN_SETTINGS :			// Reply / info request???
 					if ((result != FAN_RESULT_SUCCESS) && (rx_type == config.fan_my_device_type) && (rx_id == config.fan_my_device_id)) {
-						Log.println((String)"Debug: sending reply to 0x07");
 						payload[0x05] = FAN_FRAME_SETSPEED_REPLY;	// Reply to 0x07
 						payload[0x06] = 0x03;				// 3 parameters
 						payload[0x07] = 0x54;				// ???
 						payload[0x08] = 0x03;				// ???
 						payload[0x09] = 0x20;				// ???
-						nrf905->writeTxPayload(payload);
+						this->loadFrame(payload);
 						if (this->transmitData(FAN_TX_RETRIES) == FAN_RESULT_SUCCESS) {
 							result = FAN_RESULT_SUCCESS;
 						}
@@ -233,7 +230,6 @@ size_t Fan::setSpeed(const uint8_t speed, const uint8_t timer) {
 					break;
 
 				default :
-					Log.println((String)"Debug: Received unknown frame type 0x"+(String(frametype, HEX))+" from ID 0x"+(String(tx_id, HEX))+" on network 0x"+(String(nrf905->getRxAddress(), HEX)));
 					break;
 			}
 		}
@@ -245,8 +241,7 @@ size_t Fan::setSpeed(const uint8_t speed, const uint8_t timer) {
 size_t Fan::setVoltage(const uint8_t voltage) {
 	uint8_t	frametype,
 			rx_type,
-			rx_id,
-			tx_id;
+			rx_id;
 	uint8_t	payload[FAN_FRAMESIZE] = {FAN_TYPE_MAIN_UNIT, 0x00, config.fan_my_device_type, config.fan_my_device_id, FAN_TTL, FAN_FRAME_SETVOLTAGE, 0x01, voltage, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00};
 	size_t		i,
 			result;
@@ -254,12 +249,11 @@ size_t Fan::setVoltage(const uint8_t voltage) {
 	/* Transmit the payload */
 	clearRx();								// Discard frames received before this command
 	result = FAN_ERROR_NO_ACKNOWLEDGE;
-	nrf905->writeTxPayload(payload);
+	this->loadFrame(payload);
 	if (this->transmitData(FAN_TX_RETRIES) == FAN_RESULT_SUCCESS) {
 		for (i = 0; i < rxnum; i++) {			// Process all received replies
 			rx_type = rxbuffer[i][0x00];
 			rx_id = rxbuffer[i][0x01];
-			tx_id = rxbuffer[i][0x03];
 			frametype = rxbuffer[i][0x05];		// TODO: use a struct for rxbuffer, and do something like rxbuffer.frametype ?
 			switch (frametype) {
 				case FAN_FRAME_SETVOLTAGE :		// 0x01: Retransmit of command by main unit (mesh networking)
@@ -268,13 +262,12 @@ size_t Fan::setVoltage(const uint8_t voltage) {
 
 				case FAN_TYPE_FAN_SETTINGS :			// 0x07: Reply / info request??? TODO replace 0xFF with correct value
 					if ((result != FAN_RESULT_SUCCESS) && (rx_type == config.fan_my_device_type) && (rx_id == config.fan_my_device_id)) {
-						Log.println((String)"Debug: sending reply to 0x07");
 						payload[0x05] = FAN_FRAME_SETVOLTAGE_REPLY;	// Reply to 0x07
 						payload[0x06] = 0x03;				// 3 parameters
 						payload[0x07] = 0x76;				// ???
 						payload[0x08] = voltage;			// ???
 						payload[0x09] = 0x28;				// ???
-						nrf905->writeTxPayload(payload);
+						this->loadFrame(payload);
 						if (this->transmitData(FAN_TX_RETRIES) == FAN_RESULT_SUCCESS) {
 							result = FAN_RESULT_SUCCESS;
 						}
@@ -286,7 +279,6 @@ size_t Fan::setVoltage(const uint8_t voltage) {
 					break;
 
 				default :
-					Log.println((String)"Debug: Received unknown frame type 0x"+(String(frametype, HEX))+" from ID 0x"+(String(tx_id, HEX))+" on network 0x"+(String(nrf905->getRxAddress(), HEX)));
 					break;
 			}
 		}
@@ -307,8 +299,8 @@ size_t Fan::queryDevice(const uint8_t id, uint8_t *speed, uint8_t *voltage, uint
 	/* Transmit the payload */
 	clearRx();								// Discard frames received before this command
 	result = FAN_ERROR_NO_ACKNOWLEDGE;
-	nrf905->writeTxPayload(payload);
-	if (this->transmitData(FAN_TX_RETRIES) == FAN_RESULT_SUCCESS) {
+	this->loadFrame(payload);
+	if (this->transmitData(FAN_STATUS_RETRIES) == FAN_RESULT_SUCCESS) {
 		for (i = 0; i < rxnum; i++) {			// Process all received replies
 			rx_type = rxbuffer[i][0x00];
 			rx_id = rxbuffer[i][0x01];
@@ -321,7 +313,6 @@ size_t Fan::queryDevice(const uint8_t id, uint8_t *speed, uint8_t *voltage, uint
 						*voltage = rxbuffer[i][0x08];
 						*timer = rxbuffer[i][0x09];
 						result = FAN_RESULT_SUCCESS;
-						Log.printf("Debug: received fan settings; speed=%02X voltage=%i timer=%i\n", *speed, *voltage, *timer);
 					}
 					break;
 
@@ -330,7 +321,6 @@ size_t Fan::queryDevice(const uint8_t id, uint8_t *speed, uint8_t *voltage, uint
 					break;
 
 				default :
-					Log.println((String)"Debug: Received unknown frame type 0x"+(String(frametype, HEX))+" from ID 0x"+(String(tx_id, HEX))+" on network 0x"+(String(nrf905->getRxAddress(), HEX)));
 					break;
 			}
 		}
@@ -344,24 +334,30 @@ uint8_t Fan::createDeviceID(void) {
 	// TODO: there's a 1 in 255 chance that the generated ID matches the ID of the main unit. Decide how to deal with this (some sort of ping discovery?)
 }
 
+void Fan::loadFrame(const uint8_t *payload) {
+	memcpy(this->_tx_frame, payload, FAN_FRAMESIZE);
+	nrf905->writeTxPayload(payload);
+}
+
 size_t Fan::transmitData(size_t retries) {
-	size_t		i,
+	size_t		attempts = 0,
 			result,
 			rxnum_before,
 			rxnum_inbetween;
 
-	i = 1;
+	fanLogFrame("TX", this->_tx_frame, 0);
 
 	do {
+		attempts++;
 		/* Transmit the payload */
 		if (nrf905->startTx(FAN_TX_FRAMES, Receive) == true) {
-			/* Wait for acknowledge that join network was successful */
+			/* Wait for replies until it has been quiet for FAN_REPLY_TIMEOUT */
 			rxnum_before = rxnum;
 			result = FAN_ERROR_NO_REPLY;
 			do {
 				rxnum_inbetween = rxnum;
 				waitForRx(FAN_REPLY_TIMEOUT);
-			} while (rxnum_inbetween != rxnum);	// Wait so we can receive all the data
+			} while (rxnum_inbetween != rxnum);
 
 			if (rxnum != rxnum_before) {
 				result = FAN_RESULT_SUCCESS;
@@ -369,8 +365,78 @@ size_t Fan::transmitData(size_t retries) {
 		} else {
 			result = FAN_ERROR_TX_FAILED;
 		}
-	} while ((result != FAN_RESULT_SUCCESS) && (i++ < retries));
+	} while ((result != FAN_RESULT_SUCCESS) && (attempts < retries));
+
+	if (result != FAN_RESULT_SUCCESS)
+		Log.printf("   no reply after %u tries\n", (unsigned) attempts);
+	else if (attempts > 1)
+		Log.printf("   reply after %u tries\n", (unsigned) attempts);
 
 	return result;
+}
+
+static const char * fanCommandName(const uint8_t command) {
+	switch (command) {
+		case FAN_FRAME_SETVOLTAGE :		return "set voltage";
+		case FAN_FRAME_SETSPEED :		return "set speed";
+		case FAN_FRAME_SETTIMER :		return "set speed with timer";
+		case FAN_NETWORK_JOIN_REQUEST :	return "join request";
+		case FAN_FRAME_SETSPEED_REPLY :	return "speed ack";
+		case FAN_NETWORK_JOIN_OPEN :		return "join open";
+		case FAN_TYPE_FAN_SETTINGS :		return "fan settings";
+		case FAN_FRAME_0B :			return "join ack";
+		case FAN_NETWORK_JOIN_ACK :		return "join ack";
+		case FAN_TYPE_QUERY_NETWORK :		return "status query";
+		case FAN_TYPE_QUERY_DEVICE :		return "device query";
+		case FAN_FRAME_SETVOLTAGE_REPLY :	return "voltage ack";
+		default :				return "unknown";
+	}
+}
+
+static const char * fanSpeedName(const uint8_t speed) {
+	switch (speed) {
+		case FAN_SPEED_AUTO :	return "auto";
+		case FAN_SPEED_LOW :	return "low";
+		case FAN_SPEED_MEDIUM :	return "medium";
+		case FAN_SPEED_HIGH :	return "high";
+		case FAN_SPEED_MAX :	return "max";
+		default :		return "?";
+	}
+}
+
+/*
+   Log a radio frame on one line: direction, sender > receiver (type:id), command, decoded values, raw parameters
+   e.g. "RX 01:7B > 03:CA 07 fan settings: low, 30% [01 1E 02] (x9)"
+*/
+void fanLogFrame(const char *direction, const uint8_t *frame, size_t repeats) {
+	char	line[112];
+	size_t	n,
+		i,
+		params = (frame[6] > 9) ? 9 : frame[6];
+
+	n = snprintf(line, sizeof(line), "%s %02X:%02X > %02X:%02X %02X %s", direction, frame[2], frame[3], frame[0], frame[1], frame[5], fanCommandName(frame[5]));
+	switch (frame[5]) {
+		case FAN_FRAME_SETSPEED :
+			n += snprintf(&line[n], sizeof(line) - n, ": %s", fanSpeedName(frame[7]));
+			break;
+		case FAN_FRAME_SETTIMER :
+			n += snprintf(&line[n], sizeof(line) - n, ": %s for %u min", fanSpeedName(frame[7]), frame[8]);
+			break;
+		case FAN_TYPE_FAN_SETTINGS :
+			n += snprintf(&line[n], sizeof(line) - n, ": %s, %u%%", fanSpeedName(frame[7]), frame[8]);
+			break;
+		case FAN_FRAME_SETVOLTAGE :
+			n += snprintf(&line[n], sizeof(line) - n, ": %u%%", frame[7]);
+			break;
+	}
+	if (params != 0) {
+		n += snprintf(&line[n], sizeof(line) - n, " [");
+		for (i = 0; i < params; i++)
+			n += snprintf(&line[n], sizeof(line) - n, (i == 0) ? "%02X" : " %02X", frame[7 + i]);
+		n += snprintf(&line[n], sizeof(line) - n, "]");
+	}
+	if (repeats > 1)
+		snprintf(&line[n], sizeof(line) - n, " (x%u)", (unsigned) repeats);
+	Log.printf("%s\n", line);
 }
 

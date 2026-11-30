@@ -10,7 +10,9 @@ v1.1.0
 * mDNS is enabled: the device is reachable as <hostname>.local
 * Static files are cached by the browser
 * Added device log page at /logs/ and endpoint /api/v1/log.json, including the log from before the last restart
-* Memory use is logged every 10 minutes
+* Memory use is logged every 30 minutes
+* Every radio frame sent or received is logged on one line, decoded, with repeats counted
+* Quieter log with room for ~7 KB; status queries give up after 3 tries instead of 10
 * ESP32 only: removed ESP8266 and Raspberry Pi support
 * Removed HTTPS, SSDP and NTP support
 * Firmware updates over WiFi from the Arduino IDE (OTA), using the web login password

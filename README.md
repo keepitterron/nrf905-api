@@ -99,14 +99,30 @@ Login: the username and password set in the wizard (defaults `admin` / `nrf905`)
 
 - **Device:** uptime, free memory, largest free memory block, and why it last restarted (power on, software
   restart, crash, task or interrupt watchdog, brownout).
-- **Current log:** the last ~4 KB of log lines. It refreshes every 5 seconds. Lines carry the local date and time
+- **Current log:** the last ~7 KB of log lines. It refreshes every 5 seconds. Lines carry the local date and time
   (Europe/Amsterdam) once the clock has synced from the internet, a few seconds after joining WiFi. Lines from before
   that carry seconds since boot.
 - **Before last restart:** the log lines from just before the last restart. They survive crashes, watchdog resets and
   restarts, but not a power cut.
 - **Download** saves both logs and the device info as a text file.
 
-Memory use is logged every 10 minutes, so a slow memory leak shows up as `free=` going down over hours. The crash dump
+### Radio lines
+
+Every frame the device sends or hears on the fan's network gets one line: direction, sender > receiver as
+`type:id`, the command, the decoded values and the raw parameter bytes. The fan repeats its frames, so identical frames
+in a row are counted instead of logged again:
+
+```
+[2026-11-30 01:12:00] TX 03:CA > 01:7B 0D status query
+[2026-11-30 01:12:00] RX 01:7B > 03:CA 07 fan settings: low, 30% [01 1E 02] (x9)
+```
+
+- `01:7B` is the fan, `03:CA` is this device, other `03:..` IDs are the remotes.
+- The device hears the remotes too, so pressing a remote button shows up as an `RX 03:.. > 01:7B` line.
+- A command the fan didn't answer gets a `no reply after N tries` line underneath.
+- Status queries give up after 3 tries, the next poll asks again. Speed commands try up to 10 times.
+
+Memory use is logged every 30 minutes, so a slow memory leak shows up as `free=` going down over hours. The crash dump
 itself (registers and backtrace) is printed by the ESP32's panic handler and only appears on the USB serial port
 (Serial Monitor at 115200 baud).
 
@@ -197,6 +213,8 @@ can't be switched off over RF. `max` and `setvoltage.json` exist for other Zehnd
 - **`nrf905.status` is `failed` in `/api/v1/status.json`** (status register `00`, all addresses zero): the radio isn't
   answering over SPI. Check the CSN wire is on GPIO 15 and the others match the wiring table.
 - **Commands return `no_reply`:** the fan didn't confirm. Check the antenna and distance, then try again.
+- **Fan stuck on high and ignoring the remotes:** download the log as soon as it happens. The radio lines show what was
+  sent on the fan's network before it got stuck, and whether the fan still answers anything.
 - **Crashes or restarts:** open the *Logs* page. *Last restart* says what kind of reset it was, and *Before last
   restart* shows what the device was doing just before. For the full crash dump, connect USB and open the Serial
   Monitor at 115200 baud.

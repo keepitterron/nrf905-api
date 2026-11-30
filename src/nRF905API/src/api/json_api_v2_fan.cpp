@@ -234,12 +234,10 @@ void apiv2_setVoltage(void) {
 	switch (result) {
 		case FAN_RESULT_SUCCESS :
 			json_sendHeader(HTTP_CODE_OK, MSG_API_OK, "");
-			Log.printf("setVoltage: ok\n");
 			break;
 
 		default :
 			json_sendHeader(HTTP_CODE_OK, MSG_API_NO_REPLY, "Command sent but no acknowledge was received");
-			Log.printf("setVoltage: returned %i\n", result);
 			break;
 	}
 
@@ -289,12 +287,10 @@ void apiv2_setSpeed(void) {
 	switch (result) {
 		case FAN_RESULT_SUCCESS :
 			json_sendHeader(HTTP_CODE_OK, MSG_API_OK, "");
-			Log.printf("Debug: setspeed ok\n");
 			break;
 
 		default :
 			json_sendHeader(HTTP_CODE_OK, MSG_API_NO_REPLY, "Command sent but no acknowledge was received");
-			Log.printf("Debug: setspeed returned %i\n", result);
 			break;
 	}
 
@@ -333,7 +329,6 @@ void apiv2_status(void) {
 	result = fan->queryDevice(device_id, &speed, &voltage, &flags);
 	switch (result) {
 		case FAN_RESULT_SUCCESS : {
-			Log.printf("status: ok\n");
 			json_sendHeader(HTTP_CODE_OK, MSG_API_OK, "");
 			server.sendContent(",\"devices\":{");
 			uint8ToString(device_id, tempstr);
@@ -374,7 +369,6 @@ void apiv2_status(void) {
 		}
 
 		default :
-			Log.printf("status: returned %i\n", result);
 			json_sendHeader(HTTP_CODE_OK, MSG_API_NO_REPLY, "Command sent but no acknowledge was received");
 			break;
 	}
