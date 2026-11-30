@@ -34,14 +34,9 @@ const char HTML_CONTROL_PAGE[] PROGMEM = R"rawhtml(<!DOCTYPE html>
 <section class="card">
 	<div class="card-head"><span class="legend">Speed</span></div>
 	<div class="seg" id="speeds">
-		<button data-speed="low">Low</button><button data-speed="medium">Medium</button><button data-speed="high">High</button><button data-speed="max">Max</button>
+		<button data-speed="low">Low</button><button data-speed="medium">Medium</button><button data-speed="high">High</button>
 	</div>
 	<label class="field"><span>Timer in minutes (0 = no timer)</span><input type="number" id="timer" min="0" max="255" value="0"></label>
-</section>
-
-<section class="card">
-	<div class="card-head"><span class="legend">Voltage</span><output id="v-out">3.0 V</output></div>
-	<div class="row"><input type="range" id="volt" min="0" max="10" step="0.1" value="3"><button id="v-set">Set</button></div>
 </section>
 
 <section class="card">
@@ -86,11 +81,6 @@ async function call(path) {
 	}
 }
 
-function showVoltage(v) {
-	$('volt').value = v;
-	$('v-out').textContent = (+v).toFixed(1) + ' V';
-}
-
 function show(j) {
 	const d = j && j.devices && Object.values(j.devices)[0];
 	if (!d) {
@@ -104,7 +94,6 @@ function show(j) {
 	$('s-bar').style.width = Math.min(100, d.percentage) + '%';
 	$('s-time').textContent = 'Read at ' + new Date().toLocaleTimeString();
 	document.querySelectorAll('#speeds button').forEach(b => b.classList.toggle('on', b.dataset.speed === d.speed));
-	showVoltage(d.voltage);
 }
 
 async function status() {
@@ -120,8 +109,6 @@ document.querySelectorAll('#speeds button').forEach(b => b.onclick = () => {
 	const t = parseInt($('timer').value, 10) || 0;
 	command('/api/v2/fan/setspeed.json?speed=' + b.dataset.speed + (t > 0 ? '&timer=' + t : ''));
 });
-$('volt').oninput = e => showVoltage(e.target.value);
-$('v-set').onclick = () => command('/api/v2/fan/setvoltage.json?voltage=' + (+$('volt').value).toFixed(1));
 $('refresh').onclick = status;
 $('clear').onclick = () => $('log').textContent = '';
 status();

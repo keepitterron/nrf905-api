@@ -88,8 +88,7 @@ Login: the username and password set in the wizard (defaults `admin` / `nrf905`)
 `http://nrf905-api.local/` opens the control page (`/fan/`):
 
 - **Status:** speed, output percentage, voltage and timer, read from the fan.
-- **Speed:** low, medium, high, max, with an optional timer in minutes.
-- **Voltage:** a slider from 0 to 10 V.
+- **Speed:** low, medium and high, the same three steps as the remotes, with an optional timer in minutes.
 - **API log:** every request with its response time and raw JSON, handy to check what Home Assistant would get.
 
 *Setup* in the top bar reopens the wizard.
@@ -120,8 +119,7 @@ ventilation_status: 'http://nrf905-api.local/api/v2/fan/status.json'
 ventilation_low: 'http://nrf905-api.local/api/v2/fan/setspeed.json?speed=low'
 ventilation_medium: 'http://nrf905-api.local/api/v2/fan/setspeed.json?speed=medium'
 ventilation_high: 'http://nrf905-api.local/api/v2/fan/setspeed.json?speed=high'
-ventilation_max: 'http://nrf905-api.local/api/v2/fan/setspeed.json?speed=max'
-ventilation_max_30_mins: 'http://nrf905-api.local/api/v2/fan/setspeed.json?speed=max&timer=30'
+ventilation_high_30_mins: 'http://nrf905-api.local/api/v2/fan/setspeed.json?speed=high&timer=30'
 ventilation_user: admin
 ventilation_pass: nrf905
 ```
@@ -178,8 +176,9 @@ didn't answer) or `error`. Fan endpoints also return the raw radio frames they r
 
 `/api/test/fan/querydevice.json` still answers with the same data, so older Home Assistant config keeps working.
 
-Speeds map to fixed outputs: low 30% (3 V), medium 50% (5 V), high 90% (9 V), max 100% (10 V). There is no "off"
-preset; whether `setvoltage.json?voltage=0` stops the ComfoFan S is untested.
+The ComfoFan S has three fixed steps, like its remotes: low 30% (3 V), medium 50% (5 V) and high 90% (9 V). It
+can't be switched off over RF. `max` and `setvoltage.json` exist for other Zehnder and BUVA units: on the ComfoFan S,
+`max` runs the same as high and other voltages don't give speeds in between.
 
 ### Device
 

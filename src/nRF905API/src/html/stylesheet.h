@@ -56,7 +56,7 @@ button.ghost:hover{color:var(--accent);border-color:var(--accent)}
 .check{display:flex;align-items:center;gap:8px;font:11px var(--mono);letter-spacing:.14em;text-transform:uppercase;cursor:pointer}
 .check input{width:16px;height:16px;padding:0;accent-color:var(--accent)}
 .log.tall{max-height:420px;min-height:120px}
-.seg{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-bottom:14px}
+.seg{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:14px}
 .seg button{min-width:0;padding:14px 6px;color:var(--text);background:#07090f;border:1px solid var(--line);box-shadow:none}
 .seg button.on{color:#140d00;background:linear-gradient(180deg,#ffc96b,var(--accent));border-color:var(--accent);box-shadow:0 0 20px rgba(255,178,62,.35)}
 .field{display:grid;grid-template-columns:1fr 120px;align-items:center;gap:12px}
@@ -70,7 +70,7 @@ output{font:600 16px var(--mono);color:var(--accent)}
 .log .err{color:var(--bad)}
 body.busy .title:before{animation:pulse .8s infinite alternate}
 @keyframes pulse{to{opacity:.2}}
-@media (max-width:480px){fieldset .form-row{grid-template-columns:1fr 24px}.form-label{grid-column:1/-1}fieldset .form-row:has([type=radio]) .form-label{grid-column:auto}fieldset .form-row:has([type=radio]) .form-icon{display:none}.stats{grid-template-columns:repeat(2,1fr)}.seg{grid-template-columns:repeat(2,1fr)}}
+@media (max-width:480px){fieldset .form-row{grid-template-columns:1fr 24px}.form-label{grid-column:1/-1}fieldset .form-row:has([type=radio]) .form-label{grid-column:auto}fieldset .form-row:has([type=radio]) .form-icon{display:none}.stats{grid-template-columns:repeat(2,1fr)}}
 )rawcss";
 
 void stylesheetAddHandlers(void);

@@ -5,7 +5,7 @@ v1.1.0
 * Fixed settings saved by the setup pages being cut to 4 characters
 * Fixed fan replies being matched to the wrong command
 * Added endpoint /api/v2/fan/status.json (was /api/test/fan/querydevice.json, which still works)
-* Added fan control page at /fan/, which is also the start page once WiFi is configured
+* Added fan control page at /fan/, which is also the start page once WiFi is configured, with the ComfoFan S's three speeds
 * New look for the setup pages
 * mDNS is enabled: the device is reachable as <hostname>.local
 * Static files are cached by the browser
