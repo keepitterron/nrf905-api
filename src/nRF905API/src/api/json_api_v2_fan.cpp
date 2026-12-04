@@ -11,6 +11,15 @@ extern Board * board;						// board->*: Defined in nRF905API.ino
 extern NVRAMBuffer			config;		// config.*: Defined in nRF905API.ino
 extern Fan *				fan;			// fan->*: Defined in nRF905API.ino
 extern uint8_t				rxbuffer[][NRF905_MAX_FRAMESIZE];
+extern size_t				rxnum;			// rxnum: Defined in nRF905API.ino
+extern bool				rx_buffer_overflow;	// Defined in nRF905API.ino
+
+#define STATUS_LOG_INTERVAL		1800000			// Log an unchanged status poll once every 30 minutes
+
+/* Compare two frames, ignoring TTL (byte 4), which changes on relayed copies */
+static bool sameFrame(const uint8_t *a, const uint8_t *b) {
+	return ((memcmp(a, b, 4) == 0) && (memcmp(&a[5], &b[5], FAN_FRAMESIZE - 5) == 0));
+}
 
 
 void apiv2_AddHandlers(void) {
@@ -299,15 +308,24 @@ void apiv2_setSpeed(void) {
 }
 
 /*
-   Handler for the API v2 fan status call: queries a fan device for its current settings
+   Handler for the API v2 fan status call: queries a fan device for its current settings.
+   Polls that return what the previous poll returned are left out of the log, so it keeps hours instead of minutes.
 */
 void apiv2_status(void) {
+	static uint8_t		lastReply[FAN_FRAMESIZE];
+	static bool		lastReplyValid = false;
+	static unsigned long	lastLogged = 0;
+	static unsigned	unloggedPolls = 0;
 	char		tempstr[6];
 	uint8_t	device_id,
 			speed,
 			flags,
-			voltage;
-	size_t		result;
+			voltage,
+			reply[FAN_FRAMESIZE];
+	size_t		result,
+			i,
+			params;
+	bool		unchanged;
 
 	if (!server.authenticate(config.http_username, config.http_password)) {
 		return server.requestAuthentication(DIGEST_AUTH, HTTP_HTML_AUTH_REALM, String(FPSTR(HTTP_HTML_AUTH_FAILED)));
@@ -326,7 +344,22 @@ void apiv2_status(void) {
 	}
 
 	/* Send the command to the fan unit */
-	result = fan->queryDevice(device_id, &speed, &voltage, &flags);
+	flushRxLog(true);
+	Log.hold();
+	result = fan->queryDevice(device_id, &speed, &voltage, &flags, reply);
+
+	/* Nothing new: one try, the same answer as last time, and nothing else heard besides copies of the query and the answer */
+	unchanged = ((result == FAN_RESULT_SUCCESS) && (fan->attempts == 1) && lastReplyValid && sameFrame(reply, lastReply)
+			&& (rx_buffer_overflow == false) && ((millis() - lastLogged) < STATUS_LOG_INTERVAL));
+	for (i = 0; unchanged && (i < rxnum); i++) {
+		if (!sameFrame(rxbuffer[i], reply)
+				&& !((rxbuffer[i][0x02] == config.fan_my_device_type) && (rxbuffer[i][0x03] == config.fan_my_device_id) && (rxbuffer[i][0x05] == FAN_TYPE_QUERY_NETWORK)))
+			unchanged = false;
+	}
+	lastReplyValid = (result == FAN_RESULT_SUCCESS);
+	if (lastReplyValid)
+		memcpy(lastReply, reply, FAN_FRAMESIZE);
+
 	switch (result) {
 		case FAN_RESULT_SUCCESS : {
 			json_sendHeader(HTTP_CODE_OK, MSG_API_OK, "");
@@ -364,7 +397,14 @@ void apiv2_status(void) {
 					server.sendContent("\"speed\": \"" + String(tempstr) + "\",");
 					break;
 			}
-			server.sendContent("\"timer\": " + String(((flags & 0x01) == 0x01) ? "true" : "false") + "}}");
+			server.sendContent("\"timer\": " + String(((flags & 0x01) == 0x01) ? "true" : "false") + ",");
+			server.sendContent("\"raw\": \"");
+			params = (reply[0x06] > 9) ? 9 : reply[0x06];
+			for (i = 0; i < params; i++) {
+				uint8ToString(reply[0x07 + i], tempstr);
+				server.sendContent(tempstr);
+			}
+			server.sendContent("\"}}");
 			break;
 		}
 
@@ -372,6 +412,18 @@ void apiv2_status(void) {
 			json_sendHeader(HTTP_CODE_OK, MSG_API_NO_REPLY, "Command sent but no acknowledge was received");
 			break;
 	}
+
+	flushRxLog(true);
+	Log.release(!unchanged);
+	if (unchanged) {
+		unloggedPolls++;
+	} else {
+		if (unloggedPolls != 0)
+			Log.printf("   %u status polls before this one had the same answer\n", unloggedPolls);
+		unloggedPolls = 0;
+		lastLogged = millis();
+	}
+
 	json_sendRxData();
 	json_sendFooter();
 }

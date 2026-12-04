@@ -96,7 +96,8 @@ class Fan {
 		size_t		discover(const uint8_t device_id, const uint32_t timeout);
 		size_t		setSpeed(const uint8_t speed, const uint8_t timer);
 		size_t		setVoltage(const uint8_t voltage);
-		size_t		queryDevice(const uint8_t id, uint8_t *speed, uint8_t *voltage, uint8_t *timer);
+		size_t		queryDevice(const uint8_t id, uint8_t *speed, uint8_t *voltage, uint8_t *timer, uint8_t *reply);
+		size_t		attempts = 0;				// Transmissions the last command needed
 		uint8_t	createDeviceID(void);
 
 	private:

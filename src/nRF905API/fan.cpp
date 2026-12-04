@@ -287,7 +287,8 @@ size_t Fan::setVoltage(const uint8_t voltage) {
 	return result;
 }
 
-size_t Fan::queryDevice(const uint8_t id, uint8_t *speed, uint8_t *voltage, uint8_t *timer) {
+/* Ask a fan for its settings. reply gets the whole settings frame (FAN_FRAMESIZE bytes) */
+size_t Fan::queryDevice(const uint8_t id, uint8_t *speed, uint8_t *voltage, uint8_t *timer, uint8_t *reply) {
 	uint8_t	frametype,
 			rx_type,
 			rx_id,
@@ -312,6 +313,7 @@ size_t Fan::queryDevice(const uint8_t id, uint8_t *speed, uint8_t *voltage, uint
 						*speed = rxbuffer[i][0x07];
 						*voltage = rxbuffer[i][0x08];
 						*timer = rxbuffer[i][0x09];
+						memcpy(reply, rxbuffer[i], FAN_FRAMESIZE);
 						result = FAN_RESULT_SUCCESS;
 					}
 					break;
@@ -366,6 +368,7 @@ size_t Fan::transmitData(size_t retries) {
 			result = FAN_ERROR_TX_FAILED;
 		}
 	} while ((result != FAN_RESULT_SUCCESS) && (attempts < retries));
+	this->attempts = attempts;
 
 	if (result != FAN_RESULT_SUCCESS)
 		Log.printf("   no reply after %u tries\n", (unsigned) attempts);
@@ -406,7 +409,7 @@ static const char * fanSpeedName(const uint8_t speed) {
 
 /*
    Log a radio frame on one line: direction, sender > receiver (type:id), command, decoded values, raw parameters
-   e.g. "RX 01:7B > 03:CA 07 fan settings: low, 30% [01 1E 02] (x9)"
+   e.g. "RX 01:7B > 03:CA 07 fan settings: low, 30% [01 1E 02 06] (x9)"
 */
 void fanLogFrame(const char *direction, const uint8_t *frame, size_t repeats) {
 	char	line[112];

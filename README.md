@@ -114,13 +114,16 @@ in a row are counted instead of logged again:
 
 ```
 [2026-11-30 01:12:00] TX 03:CA > 01:7B 0D status query
-[2026-11-30 01:12:00] RX 01:7B > 03:CA 07 fan settings: low, 30% [01 1E 02] (x9)
+[2026-11-30 01:12:00] RX 01:7B > 03:CA 07 fan settings: low, 30% [01 1E 02 06] (x9)
 ```
 
 - `01:7B` is the fan, `03:CA` is this device, other `03:..` IDs are the remotes.
 - The device hears the remotes too, so pressing a remote button shows up as an `RX 03:.. > 01:7B` line.
 - A command the fan didn't answer gets a `no reply after N tries` line underneath.
 - Status queries give up after 3 tries, the next poll asks again. Speed commands try up to 10 times.
+- A status poll that gets the same answer as the one before is left out, so the log covers hours. A poll is logged
+  when the answer changes, when it needed retries or got no reply, when another frame was heard during it, and
+  otherwise once every 30 minutes, with the number of polls left out in between.
 
 Memory use is logged every 30 minutes, so a slow memory leak shows up as `free=` going down over hours. The crash dump
 itself (registers and backtrace) is printed by the ESP32's panic handler and only appears on the USB serial port
@@ -187,8 +190,10 @@ didn't answer) or `error`. Fan endpoints also return the raw radio frames they r
 `status.json` example:
 
 ```json
-{"result":"ok","devices":{"7B":{"type":"fan","id":"7B","voltage":5.0,"percentage":50,"speed":"medium","timer":false}},"rxdata":["..."]}
+{"result":"ok","devices":{"7B":{"type":"fan","id":"7B","voltage":5.0,"percentage":50,"speed":"medium","timer":false,"raw":"02320206"}},"rxdata":["..."]}
 ```
+
+`raw` is the fan's reply as hex, one byte per value: speed, percentage and two bytes whose meaning isn't known yet.
 
 `/api/test/fan/querydevice.json` still answers with the same data, so older Home Assistant config keeps working.
 

@@ -58,13 +58,42 @@ void Logger::store(char c) {
 			this->store(stamp[i]);
 	}
 
+	if (this->_holding && (this->_held_length == sizeof(this->_held)))
+		this->release(true);					// No room to hold more: log everything after all
+	if (this->_holding)
+		this->_held[this->_held_length++] = c;
+	else
+		this->put(c);
+
+	if (c == '\n')
+		this->_at_line_start = true;
+}
+
+void Logger::put(char c) {
 	current.data[current.head] = c;
 	current.head = (current.head + 1) % LOG_BUFFER_SIZE;
 	if (current.length < LOG_BUFFER_SIZE)
 		current.length++;
+}
 
-	if (c == '\n')
-		this->_at_line_start = true;
+/*
+   Keep the lines that follow aside, so the caller can decide afterwards whether they're worth the space in the log.
+   They still go to the serial port right away.
+*/
+void Logger::hold(void) {
+	this->_holding = true;
+	this->_held_length = 0;
+}
+
+void Logger::release(const bool keep) {
+	size_t	i;
+
+	this->_holding = false;
+	if (keep) {
+		for (i = 0; i < this->_held_length; i++)
+			this->put(this->_held[i]);
+	}
+	this->_held_length = 0;
 }
 
 size_t Logger::write(uint8_t c) {
