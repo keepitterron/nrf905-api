@@ -92,12 +92,12 @@ function show(j) {
 	$('s-volt').textContent = d.voltage.toFixed(1) + ' V';
 	$('s-timer').textContent = d.timer ? 'On' : 'Off';
 	$('s-bar').style.width = Math.min(100, d.percentage) + '%';
-	$('s-time').textContent = 'Read at ' + new Date().toLocaleTimeString();
+	$('s-time').textContent = 'Read at ' + new Date().toLocaleTimeString() + (d.age ? ', reported by the fan ' + (d.age < 90 ? d.age + ' s' : Math.round(d.age / 60) + ' min') + ' ago' : '');
 	document.querySelectorAll('#speeds button').forEach(b => b.classList.toggle('on', b.dataset.speed === d.speed));
 }
 
-async function status() {
-	show(await call('/api/v2/fan/status.json'));
+async function status(ask) {
+	show(await call('/api/v2/fan/status.json' + (ask ? '?refresh=true' : '')));
 }
 
 async function command(path) {
@@ -109,7 +109,7 @@ document.querySelectorAll('#speeds button').forEach(b => b.onclick = () => {
 	const t = parseInt($('timer').value, 10) || 0;
 	command('/api/v2/fan/setspeed.json?speed=' + b.dataset.speed + (t > 0 ? '&timer=' + t : ''));
 });
-$('refresh').onclick = status;
+$('refresh').onclick = () => status(true);
 $('clear').onclick = () => $('log').textContent = '';
 status();
 </script>

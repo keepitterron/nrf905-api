@@ -87,7 +87,7 @@ Login: the username and password set in the wizard (defaults `admin` / `nrf905`)
 
 `http://nrf905-api.local/` opens the control page (`/fan/`):
 
-- **Status:** speed, output percentage, voltage and timer, read from the fan.
+- **Status:** speed, output percentage, voltage and timer, as last reported by the fan. *Refresh* asks the fan.
 - **Speed:** low, medium and high, the same three steps as the remotes, with an optional timer in minutes.
 - **API log:** every request with its response time and raw JSON, handy to check what Home Assistant would get.
 
@@ -121,9 +121,9 @@ in a row are counted instead of logged again:
 - The device hears the remotes too, so pressing a remote button shows up as an `RX 03:.. > 01:7B` line.
 - A command the fan didn't answer gets a `no reply after N tries` line underneath.
 - Status queries give up after 3 tries, the next poll asks again. Speed commands try up to 10 times.
-- A status poll that gets the same answer as the one before is left out, so the log covers hours. A poll is logged
-  when the answer changes, when it needed retries or got no reply, when another frame was heard during it, and
-  otherwise once every 30 minutes, with the number of polls left out in between.
+- Status polls answered from memory, or with the same answer from the fan as the time before, are left out, so the
+  log covers hours. A poll is logged when the fan's answer changes, when it needed retries or got no reply, when
+  another frame was heard during it, and otherwise once every 30 minutes, with the number of polls left out in between.
 
 Memory use is logged every 30 minutes, so a slow memory leak shows up as `free=` going down over hours. The crash dump
 itself (registers and backtrace) is printed by the ESP32's panic handler and only appears on the USB serial port
@@ -157,7 +157,7 @@ rest:
   - resource: !secret ventilation_status
     username: !secret ventilation_user
     password: !secret ventilation_pass
-    scan_interval: 300
+    scan_interval: 60
     sensor:
       - name: Ventilation speed
         value_template: "{{ value_json.devices['7B'].speed }}"
@@ -169,8 +169,8 @@ rest:
         unit_of_measurement: 'V'
 ```
 
-Every status read is a radio round trip to the fan, so a 5-minute `scan_interval` is plenty. If Home Assistant can't
-resolve `nrf905-api.local`, use the IP from the Deco app instead.
+Status reads are answered from memory (see [Fan](#fan)), so Home Assistant can poll as often as it likes without
+radio traffic. If Home Assistant can't resolve `nrf905-api.local`, use the IP from the Deco app instead.
 
 ## API
 
@@ -181,7 +181,7 @@ didn't answer) or `error`. Fan endpoints also return the raw radio frames they r
 
 | Endpoint | Parameters | Does |
 |----------|------------|------|
-| `/api/v2/fan/status.json` | `device_id` (optional, hex; default the linked fan) | Reads the fan's current settings |
+| `/api/v2/fan/status.json` | `device_id` (optional, hex; default the linked fan); `refresh=true` (optional) asks the fan now | Returns the fan's current settings |
 | `/api/v2/fan/setspeed.json` | `speed`: `low`, `medium`, `high`, `max`; `timer`: minutes (optional) | Sets a speed preset |
 | `/api/v2/fan/setvoltage.json` | `voltage`: `0.0` to `10.0` | Sets the fan voltage directly |
 | `/api/v2/fan/link.json` | | Links to a fan (the wizard does this) |
@@ -190,8 +190,20 @@ didn't answer) or `error`. Fan endpoints also return the raw radio frames they r
 `status.json` example:
 
 ```json
-{"result":"ok","devices":{"7B":{"type":"fan","id":"7B","voltage":5.0,"percentage":50,"speed":"medium","timer":false,"raw":"02320206"}},"rxdata":["..."]}
+{"result":"ok","devices":{"7B":{"type":"fan","id":"7B","voltage":5.0,"percentage":50,"speed":"medium","timer":false,"age":42,"raw":"02320206"}},"rxdata":["..."]}
 ```
+
+The fan answers every speed command and status query with its settings, and this device hears those answers whoever
+asked, the remotes included. `status.json` returns the last one, and `age` says how many seconds ago the fan sent it.
+The fan is only asked over the radio when:
+
+- the last answer is 15 minutes old (2 minutes while the fan reports a running timer),
+- a timer set through this device or a remote has ended, since the fan then changes speed by itself,
+- this device has just restarted, or
+- the call has `refresh=true`, like the control page's *Refresh* button.
+
+If the fan loses power, `status.json` keeps returning the last answer until the next time the fan is asked, then
+`no_reply`.
 
 `raw` is the fan's reply as hex, one byte per value: speed, percentage and two bytes whose meaning isn't known yet.
 

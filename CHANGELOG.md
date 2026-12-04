@@ -13,8 +13,9 @@ v1.1.0
 * Memory use is logged every 30 minutes
 * Every radio frame sent or received is logged on one line, decoded, with repeats counted
 * Quieter log with room for ~7 KB; status queries give up after 3 tries instead of 10
-* Status polls with an unchanged answer are left out of the log
-* status.json returns the fan's raw reply bytes as `raw`
+* status.json answers from the last settings the fan sent, to this device or a remote, and only asks the fan when they are old, a timer has ended or refresh=true is given
+* status.json returns the age of the settings as `age` and the fan's raw reply bytes as `raw`
+* Status polls with nothing new are left out of the log
 * ESP32 only: removed ESP8266 and Raspberry Pi support
 * Removed HTTPS, SSDP and NTP support
 * Firmware updates over WiFi from the Arduino IDE (OTA), using the web login password

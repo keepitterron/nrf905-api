@@ -308,7 +308,9 @@ void apiv2_setSpeed(void) {
 }
 
 /*
-   Handler for the API v2 fan status call: queries a fan device for its current settings.
+   Handler for the API v2 fan status call: returns a fan device's current settings.
+   The linked fan's settings come from the last settings frame it sent, to us or to a remote. The fan is only asked
+   when that frame is too old, a timer has ended since, or the call has refresh=true.
    Polls that return what the previous poll returned are left out of the log, so it keeps hours instead of minutes.
 */
 void apiv2_status(void) {
@@ -325,7 +327,9 @@ void apiv2_status(void) {
 	size_t		result,
 			i,
 			params;
-	bool		unchanged;
+	bool		unchanged,
+			remembered;
+	unsigned long	age = 0;
 
 	if (!server.authenticate(config.http_username, config.http_password)) {
 		return server.requestAuthentication(DIGEST_AUTH, HTTP_HTML_AUTH_REALM, String(FPSTR(HTTP_HTML_AUTH_FAILED)));
@@ -343,22 +347,32 @@ void apiv2_status(void) {
 		device_id = config.fan_main_unit_id;
 	}
 
-	/* Send the command to the fan unit */
 	flushRxLog(true);
 	Log.hold();
-	result = fan->queryDevice(device_id, &speed, &voltage, &flags, reply);
 
-	/* Nothing new: one try, the same answer as last time, and nothing else heard besides copies of the query and the answer */
-	unchanged = ((result == FAN_RESULT_SUCCESS) && (fan->attempts == 1) && lastReplyValid && sameFrame(reply, lastReply)
-			&& (rx_buffer_overflow == false) && ((millis() - lastLogged) < STATUS_LOG_INTERVAL));
-	for (i = 0; unchanged && (i < rxnum); i++) {
-		if (!sameFrame(rxbuffer[i], reply)
-				&& !((rxbuffer[i][0x02] == config.fan_my_device_type) && (rxbuffer[i][0x03] == config.fan_my_device_id) && (rxbuffer[i][0x05] == FAN_TYPE_QUERY_NETWORK)))
-			unchanged = false;
+	/* Answer from the fan's last settings frame when it's recent enough, otherwise ask the fan */
+	remembered = ((device_id == config.fan_main_unit_id) && (server.arg("refresh") != MSG_API_TRUE) && fan->lastSettings(reply, &age));
+	if (remembered) {
+		result = FAN_RESULT_SUCCESS;
+		speed = reply[0x07];
+		voltage = reply[0x08];
+		flags = reply[0x09];
+		unchanged = true;
+	} else {
+		result = fan->queryDevice(device_id, &speed, &voltage, &flags, reply);
+
+		/* Nothing new: one try, the same answer as last time, and nothing else heard besides copies of the query and the answer */
+		unchanged = ((result == FAN_RESULT_SUCCESS) && (fan->attempts == 1) && lastReplyValid && sameFrame(reply, lastReply)
+				&& (rx_buffer_overflow == false) && ((millis() - lastLogged) < STATUS_LOG_INTERVAL));
+		for (i = 0; unchanged && (i < rxnum); i++) {
+			if (!sameFrame(rxbuffer[i], reply)
+					&& !((rxbuffer[i][0x02] == config.fan_my_device_type) && (rxbuffer[i][0x03] == config.fan_my_device_id) && (rxbuffer[i][0x05] == FAN_TYPE_QUERY_NETWORK)))
+				unchanged = false;
+		}
+		lastReplyValid = (result == FAN_RESULT_SUCCESS);
+		if (lastReplyValid)
+			memcpy(lastReply, reply, FAN_FRAMESIZE);
 	}
-	lastReplyValid = (result == FAN_RESULT_SUCCESS);
-	if (lastReplyValid)
-		memcpy(lastReply, reply, FAN_FRAMESIZE);
 
 	switch (result) {
 		case FAN_RESULT_SUCCESS : {
@@ -398,6 +412,7 @@ void apiv2_status(void) {
 					break;
 			}
 			server.sendContent("\"timer\": " + String(((flags & 0x01) == 0x01) ? "true" : "false") + ",");
+			server.sendContent("\"age\": " + String(age / 1000) + ",");
 			server.sendContent("\"raw\": \"");
 			params = (reply[0x06] > 9) ? 9 : reply[0x06];
 			for (i = 0; i < params; i++) {
@@ -419,7 +434,7 @@ void apiv2_status(void) {
 		unloggedPolls++;
 	} else {
 		if (unloggedPolls != 0)
-			Log.printf("   %u status polls before this one had the same answer\n", unloggedPolls);
+			Log.printf("   %u status polls before this one had nothing new\n", unloggedPolls);
 		unloggedPolls = 0;
 		lastLogged = millis();
 	}

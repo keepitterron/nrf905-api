@@ -8,6 +8,8 @@
 #define FAN_TX_RETRIES				10			// Retry transmission 10 times if no reply is received
 #define FAN_STATUS_RETRIES			3			// Status queries: give up sooner, they're repeated by the next poll
 #define FAN_TTL				250			// 0xFA, default time-to-live for a frame
+#define FAN_SETTINGS_MAX_AGE			900000			// Ask the fan again when its last settings frame is 15 minutes old
+#define FAN_SETTINGS_MAX_AGE_TIMER		120000			// ...or 2 minutes old while the fan says a timer is running
 #define FAN_REPLY_TIMEOUT			500			// Wait 500ms for receiving a reply when doing a network scan
 
 /* Fan device types */
@@ -99,6 +101,8 @@ class Fan {
 		size_t		queryDevice(const uint8_t id, uint8_t *speed, uint8_t *voltage, uint8_t *timer, uint8_t *reply);
 		size_t		attempts = 0;				// Transmissions the last command needed
 		uint8_t	createDeviceID(void);
+		void		heard(const uint8_t *frame);
+		bool		lastSettings(uint8_t *reply, unsigned long *age);
 
 	private:
 		/* Functions */
@@ -107,6 +111,12 @@ class Fan {
 
 		/* Variables */
 		uint8_t	_tx_frame[FAN_FRAMESIZE];		// Last frame loaded for transmission, for the log
+		uint8_t	_settings[FAN_FRAMESIZE];		// Last settings frame the fan sent, to anyone
+		bool		_settings_valid = false;
+		unsigned long	_settings_time = 0;
+		bool		_timer_running = false;		// A set speed with timer command was seen
+		unsigned long	_timer_start = 0,
+				_timer_length = 0;
 
 		/* Variables */
 		uint8_t	known_devices[256];

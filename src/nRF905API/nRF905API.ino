@@ -258,9 +258,11 @@ void serviceRx(void) {
 
 	if (rxnum < rxbuffersize) {
 		nrf905->readRxPayload(rxbuffer[rxnum]);
+		fan->heard(rxbuffer[rxnum]);
 		logRxFrame(rxbuffer[rxnum++]);
 	} else {
 		nrf905->readRxPayload(rxbuffer_overflow);	// Read anyway so the nRF905 can receive the next frame
+		fan->heard(rxbuffer_overflow);
 		logRxFrame(rxbuffer_overflow);
 		if (rx_buffer_overflow == false)
 			Log.printf("Receive buffer full: frames are not stored until the next API call\n");

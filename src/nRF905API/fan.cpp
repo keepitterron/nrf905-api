@@ -200,6 +200,7 @@ size_t Fan::setSpeed(const uint8_t speed, const uint8_t timer) {
 	/* Transmit the payload */
 	clearRx();								// Discard frames received before this command
 	result = FAN_ERROR_NO_ACKNOWLEDGE;
+	this->heard(payload);							// Our own command counts for the timer bookkeeping
 	this->loadFrame(payload);
 	if (this->transmitData(FAN_TX_RETRIES) == FAN_RESULT_SUCCESS) {
 		for (i = 0; i < rxnum; i++) {						// Process all received replies
@@ -329,6 +330,50 @@ size_t Fan::queryDevice(const uint8_t id, uint8_t *speed, uint8_t *voltage, uint
 	}
 
 	return result;
+}
+
+/*
+   Called for every frame on the fan's network. The fan answers each speed command and status query with its
+   settings, whoever asked, so listening in keeps the last known settings current without asking the fan.
+*/
+void Fan::heard(const uint8_t *frame) {
+	if ((frame[0x02] == config.fan_main_unit_type) && (frame[0x03] == config.fan_main_unit_id) && (frame[0x05] == FAN_TYPE_FAN_SETTINGS)) {
+		memcpy(this->_settings, frame, FAN_FRAMESIZE);
+		this->_settings_valid = true;
+		this->_settings_time = millis();
+		if (this->_timer_running && ((millis() - this->_timer_start) >= this->_timer_length))
+			this->_timer_running = false;
+	} else if (frame[0x00] == FAN_TYPE_MAIN_UNIT) {
+		if (frame[0x05] == FAN_FRAME_SETTIMER) {		// The fan changes speed by itself when the timer ends
+			this->_timer_running = true;
+			this->_timer_start = millis();
+			this->_timer_length = (unsigned long) frame[0x08] * 60000UL;
+		} else if (frame[0x05] == FAN_FRAME_SETSPEED) {
+			this->_timer_running = false;
+		}
+	}
+}
+
+/*
+   The fan's last settings frame and its age in milliseconds.
+   Returns false when there is none, it's too old, or a timer has ended since: time to ask the fan.
+*/
+bool Fan::lastSettings(uint8_t *reply, unsigned long *age) {
+	if (!this->_settings_valid)
+		return false;
+
+	if (this->_timer_running && ((millis() - this->_timer_start) >= this->_timer_length)) {
+		this->_timer_running = false;
+		this->_settings_valid = false;
+		return false;
+	}
+
+	*age = millis() - this->_settings_time;
+	if (*age >= (((this->_settings[0x09] & 0x01) == 0x01) ? FAN_SETTINGS_MAX_AGE_TIMER : FAN_SETTINGS_MAX_AGE))
+		return false;
+
+	memcpy(reply, this->_settings, FAN_FRAMESIZE);
+	return true;
 }
 
 uint8_t Fan::createDeviceID(void) {
